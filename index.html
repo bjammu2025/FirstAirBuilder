@@ -2816,6 +2816,27 @@
       }
     }
 
+    /* Admin+ read-only archive and data screens; match the existing navy UI. */
+    .adminPlusScreen label:not(.adminPlusCheck){width:95%;text-align:left;font-weight:700;margin-top:10px;}
+    .adminPlusContent,.adminPlusNote{width:100%;box-sizing:border-box;overflow-wrap:anywhere;}
+    .adminPlusNote{font-size:1rem;line-height:1.45;margin:8px 0;color:var(--text);}
+    .adminPlusContent{margin:8px 0;}
+    .adminPlusContent .infoBox{width:100%;box-sizing:border-box;text-align:left;}
+    .adminPlusContent .infoTitle{margin:8px 0;font-size:1.3rem;}
+    .adminPlusContent table{font-size:0.95rem;table-layout:auto;min-width:100%;}
+    .adminPlusContent td,.adminPlusContent th{padding:8px;word-break:normal;}
+    .adminPlusTableWrap{width:100%;overflow-x:auto;}
+    .adminPlusContent .archiveOpen td{background:#dcfce7!important;color:#14532d!important;}
+    .adminPlusContent .archiveClosed td{background:#fee2e2!important;color:#7f1d1d!important;}
+    .adminPlusContent tr[data-archive-uld]{cursor:pointer;}
+    .archiveCard{padding:10px;border:1px solid #9ca3af;border-radius:10px;background:white;color:#111827;margin:8px 0;}
+    .archiveCard button{width:100%;font-size:1.1rem;margin:6px 0;}
+    .archiveCard .archiveExpired{color:#92400e;font-weight:700;}
+    .adminPlusCheck{display:flex;align-items:center;gap:10px;font-size:1rem;text-align:left;width:95%;margin:8px 0;}
+    .adminPlusCheck input{width:24px;height:24px;flex:none;margin:0;}
+    .adminPlusContent .archiveFacts{font-size:1rem;line-height:1.5;text-align:left;display:grid;grid-template-columns:minmax(100px,1fr) minmax(0,1.4fr);gap:5px 12px;}
+    .adminPlusContent .archiveFacts dt{font-weight:700;}
+    .adminPlusContent .archiveFacts dd{margin:0;white-space:pre-wrap;}
 </style>
     </head>
 
@@ -2835,7 +2856,7 @@
       <h2>Calm Air Builder</h2>
 
       <div class="version">
-        V.14.3
+        V.14.5
       </div>
 
       <div class="infoBox">
@@ -3058,6 +3079,14 @@
       </button>
       </div>
 
+      <div id="adminPlusSection" class="adminSection hidden">
+        <div class="adminSectionTitle">ADMIN+ / FLIGHT DATA</div>
+        <button onclick="openArchiveHistory()">FLIGHT HISTORY</button>
+        <button onclick="openAdminAWBSearch()">SEARCH AWB</button>
+        <button onclick="openAdminAWBImport()">UPLOAD AWB DATA (CSV)</button>
+        <button onclick="openAdminCombinedExport()">EXPORT COMBINED DATA</button>
+      </div>
+
       <button
         class="backButton"
         onclick="goHome()">
@@ -3069,6 +3098,57 @@
     <!-- =========================================================
          MAX PAYLOAD
          ========================================================= -->
+
+    <!-- ADMIN+ screens: read-only flight history, AWB lookup, import, export -->
+    <div id="archiveHistory" class="screen adminPlusScreen">
+      <h3>Flight History</h3>
+      <div class="adminPlusNote" id="archiveStation"></div>
+      <label for="archiveDate">Flight closed date</label>
+      <select id="archiveDate" onchange="renderArchiveFlights()"></select>
+      <div id="archiveHistoryStatus" class="adminPlusNote" role="status"></div>
+      <div id="archiveFlightList" class="adminPlusContent"></div>
+      <button class="manualButton" onclick="refreshArchiveHistory()">REFRESH</button>
+      <button class="backButton" onclick="backFromAdminPlus()">← Back</button>
+    </div>
+    <div id="archiveFlightView" class="screen adminPlusScreen">
+      <h3>Archived Flight</h3>
+      <div id="archiveFlightSummary" class="adminPlusContent"></div>
+      <button class="backButton" onclick="backFromArchiveFlight()">← Back</button>
+    </div>
+    <div id="archiveULDView" class="screen adminPlusScreen">
+      <h3>Archived ULD</h3>
+      <div id="archiveULDDetails" class="adminPlusContent"></div>
+      <button class="backButton" onclick="backFromArchiveULD()">← Back</button>
+    </div>
+    <div id="adminAWBSearch" class="screen adminPlusScreen">
+      <h3>Search AWB</h3>
+      <div class="adminPlusNote">Scan with Zebra or enter the AWB number.</div>
+      <input id="adminAWBInput" type="text" inputmode="none" autocomplete="off" placeholder="8-digit AWB / barcode">
+      <button onclick="searchAdminAWB()">SEARCH AWB</button>
+      <button class="manualButton" onclick="enableAdminAWBManual()">MANUAL INPUT</button>
+      <div id="adminAWBResults" class="adminPlusContent" role="status"></div>
+      <button class="backButton" onclick="backFromAdminPlus()">← Back</button>
+    </div>
+    <div id="adminAWBImport" class="screen adminPlusScreen">
+      <h3>Upload AWB Data</h3>
+      <div class="adminPlusNote">CSV must contain DESTINATION3, FORM_NUMBER2, PO3, SHIPPER2, CONSIGNEE2, PCS2, WeightKgs2, Created_Date2, Commodity and Description. New uploads replace existing data for the AWBs included.</div>
+      <input type="file" id="adminAWBFile" accept=".csv,text/csv" aria-label="Select AWB CSV file">
+      <button id="adminAWBUploadButton" onclick="uploadAdminAWB()">UPLOAD CSV</button>
+      <div id="adminUploadStatus" class="adminPlusContent" role="status"></div>
+      <button class="backButton" onclick="backFromAdminPlus()">← Back</button>
+    </div>
+    <div id="adminCombinedExport" class="screen adminPlusScreen">
+      <h3>Combined Data Export</h3>
+      <div class="adminPlusNote">Select a flight closure date range, or leave both dates blank for all archived flights.</div>
+      <label for="combinedFrom">From (optional)</label>
+      <input type="date" id="combinedFrom">
+      <label for="combinedTo">To (optional)</label>
+      <input type="date" id="combinedTo">
+      <label class="adminPlusCheck"><input type="checkbox" id="combinedActive" checked> Include current flight and Leftover Inventory</label>
+      <button id="combinedExportButton" class="confirmButton" onclick="exportAdminCombined()">DOWNLOAD EXCEL</button>
+      <div id="combinedExportStatus" class="adminPlusContent" role="status"></div>
+      <button class="backButton" onclick="backFromAdminPlus()">← Back</button>
+    </div>
 
     <div id="maxPayload" class="screen">
 
@@ -4285,7 +4365,7 @@
        VERSION
        ========================================================= */
 
-    const CODE_VERSION = "14.3";
+    const CODE_VERSION = "14.5";
 
     /* =========================================================
        ZEBRA / ANDROID FULLSCREEN
@@ -4348,6 +4428,7 @@
        ========================================================= */
 
     const ADMIN_MENU_PASSWORD = "2021";
+    const ADMIN_PLUS_PASSWORD = "958";
     const DEFAULT_ADMIN_USERNAME = "Admin";
     const DEFAULT_ADMIN_PASSWORD = "Admin";
     const USERS_COLLECTION = "appUsers";
@@ -4383,7 +4464,9 @@
       query,
       where,
       getDocs,
+      getDocsFromServer,
       getDoc,
+      getDocFromServer,
       deleteDoc,
       deleteField,
       writeBatch,
@@ -4636,6 +4719,7 @@
     let selectedCloseULD = "";
 
     let adminMenuUnlocked = false;
+    let adminPlusUnlocked = false;
 
     /*
        Current pending AWB.
@@ -4658,6 +4742,12 @@
     let suppressScreenHistory = false;
 
     function switchScreen(id){
+      if(closingFlight && id !== "closeFlight") return;
+      if(ADMIN_PLUS_SCREENS.has(id) && (!adminMenuUnlocked || !adminPlusUnlocked)) id = "home";
+      if(id === "home" || id === "login"){
+        adminMenuUnlocked = false;
+        resetAdminPlus();
+      }
 
       const target = document.getElementById(id);
       if(!target) return;
@@ -4780,6 +4870,7 @@
        ========================================================= */
 
     window.goHome = async () => {
+      if(closingFlight) return;
 
       screenHistory.length = 0;
       currentScreenId = "home";
@@ -4927,6 +5018,7 @@
     };
 
     window.logoutUser = async () => {
+      if(closingFlight) return;
       stopBarcodeScanner();
       clearLoginSession();
       clearStationSession();
@@ -4940,6 +5032,9 @@
     };
 
     window.openAdminMenu = () => {
+      if(closingFlight) return;
+      adminMenuUnlocked = false;
+      resetAdminPlus();
       if(!currentUser){
         switchScreen("login");
         return;
@@ -4951,13 +5046,16 @@
 
     window.submitAdminMenuPassword = async () => {
       const password = document.getElementById("adminMenuPassword").value;
-      if(password !== ADMIN_MENU_PASSWORD){
+      if(password !== ADMIN_MENU_PASSWORD && password !== ADMIN_PLUS_PASSWORD){
         alert("Incorrect Admin Menu password.");
         document.getElementById("adminMenuPassword").value = "";
         document.getElementById("adminMenuPassword").focus();
         return;
       }
       adminMenuUnlocked = true;
+      adminPlusUnlocked = password === ADMIN_PLUS_PASSWORD;
+      document.getElementById("adminPlusSection").classList.toggle("hidden",!adminPlusUnlocked);
+      document.getElementById("adminMenuPassword").value = "";
       document.getElementById("adminPasswordOverlay").classList.remove("active");
       switchScreen("adminMenu");
     };
@@ -12497,7 +12595,14 @@
         return;
       }
 
+      if(closingFlight) return;
       try{
+        const pending = await getDocFromServer(doc(db,ARCHIVE_LOCKS,requireCurrentStation()));
+        if(pending.exists()){
+          const resume = await showConfirmation("RESUME FLIGHT CLOSE","An incomplete archive exists for this station. Resume the same close operation safely?");
+          if(resume) await closeEntireFlight();
+          return;
+        }
 
         const snapshot =
           await getDocs(
@@ -12550,7 +12655,7 @@
               "OPEN ULDs FOUND",
               `There are ${openCount} OPEN ULD(s).\n\n` +
               `Only CLOSED ULDs have final weights.\n\n` +
-              `Do you still want to close the entire flight and DELETE ALL flight data?`
+              `Do you still want to close and archive the entire flight?`
             );
 
           if(!continueAnyway)
@@ -12565,7 +12670,7 @@
             `Total CLOSED ULD weight:\n` +
             `${totalLbs.toFixed(2)} LBS\n` +
             `${totalKg.toFixed(2)} KGS\n\n` +
-            `ALL ULD AND AWB DATA will be permanently deleted after the report is downloaded.`
+            `Flight data will be archived and verified before the active flight is cleared. The existing Excel report will still be downloaded.`
           );
 
         if(!confirmed)
@@ -13089,132 +13194,756 @@
     }
 
     /* =========================================================
-       CLOSE ENTIRE FLIGHT
-       DELETE ULDs + SCANS
+       CLOSE ENTIRE FLIGHT — ARCHIVE BEFORE CLEARING ACTIVE DATA
        ========================================================= */
-
     async function closeEntireFlight(){
-
+      if(closingFlight || !adminMenuUnlocked) return;
+      const station=requireCurrentStation();
+      const user=currentUser;
+      const button=document.getElementById("closeFlightButton");
+      closingFlight=true;
+      button.disabled=true;
+      button.innerText="ARCHIVING FLIGHT...";
+      let session=null,archiveReady=false,clearing=false,finished=false;
       try{
-
-        /*
-           IMPORTANT:
-           Read everything first. Nothing is deleted until the
-           complete flight CSV has been generated and download
-           has been triggered successfully.
-        */
-        const scanSnapshot =
-          await getDocs(
-            stationQuery("scans")
-          );
-
-        const uldSnapshot =
-          await getDocs(
-            stationQuery("ulds")
-          );
-
-        const exportResult =
-          await exportEntireFlightData(
-            scanSnapshot,
-            uldSnapshot
-          );
-
-        const deletePromises = [];
-
-        scanSnapshot.forEach(docSnap => {
-
-          const scanData = docSnap.data();
-
-          /* Keep Leftover Inventory when the flight is closed. */
-          if(scanData.inventoryType === LEFTOVER_TYPE)
-            return;
-
-          deletePromises.push(
-            deleteDoc(
-              doc(
-                db,
-                "scans",
-                docSnap.id
-              )
-            )
-          );
-
-        });
-
-        uldSnapshot.forEach(docSnap => {
-
-          deletePromises.push(
-            deleteDoc(
-              doc(
-                db,
-                "ulds",
-                docSnap.id
-              )
-            )
-          );
-
-        });
-
-        await Promise.all(
-          deletePromises
-        );
-
-        /*
-           Max Payload belongs to this flight only. Clear it after all
-           flight ULD/scan data has been deleted successfully.
-           If this fails, the flight data is already deleted, so report
-           the setting-clear failure rather than pretending the whole
-           operation failed.
-        */
-        try{
-          await clearStationMaxPayload(requireCurrentStation());
-        }catch(maxPayloadError){
-          console.error("Could not clear Max Payload after flight close:",maxPayloadError);
+        session=await claimArchiveClose(station,user);
+        let records;
+        if(session.manifest.status==="preparing") records=await stageFlightArchive(session);
+        else{
+          records=await getArchiveRecords(station,session.flightId);
+          if(records.filter(r=>r.kind==="uld").length!==session.manifest.uldCount ||
+             records.filter(r=>r.kind==="scan").length!==session.manifest.scanCount)
+            throw new Error("Archived record count does not match the saved flight. No additional active data was cleared.");
         }
-
-        adminMenuUnlocked = false;
-
-        // Flight closed successfully.
-        // The report has already been downloaded before deletion.
-        // No browser notification is shown.
-
-        if(
-          typeof liveUnsubscribe ===
-          "function"
-        ){
-
-          liveUnsubscribe();
-          liveUnsubscribe = null;
-
+        archiveReady=true;
+        await renewArchiveClose(session);
+        await exportEntireFlightData(syntheticSnapshot(records.filter(r=>r.kind==="scan")),syntheticSnapshot(records.filter(r=>r.kind==="uld")));
+        button.innerText="CLEARING ACTIVE FLIGHT...";
+        clearing=true;
+        await clearVerifiedArchiveRecords(session,records);
+        const remaining=await getActiveFlightRecords(station);
+        const retained=remaining.ulds.length+remaining.scans.filter(r=>r.data.inventoryType!==LEFTOVER_TYPE).length;
+        let payloadError=null;
+        if(!retained){
+          try{await clearStationMaxPayload(station);}
+          catch(error){payloadError=error;}
         }
-
-        document
-          .getElementById("liveTables")
-          .innerHTML =
-          "<p>No ULDs.</p>";
-
-        switchScreen("home");
-
+        await finishArchiveClose(session,retained);
+        finished=true;
+        if(retained) alert("Flight archive saved. "+retained+" active record(s) were added or changed during closure and have been retained. Review them before closing another flight.");
+        if(payloadError) alert("Flight archived and cleared. Max Payload could not be reset: "+payloadError.message);
+        adminMenuUnlocked=false;
+        resetAdminPlus();
+        if(typeof liveUnsubscribe==="function"){liveUnsubscribe();liveUnsubscribe=null;}
+        document.getElementById("liveTables").innerHTML="<p>No ULDs.</p>";
+        closingFlight=false;
+        goHome();
       }catch(error){
-
-        console.error(
-          "Close flight error:",
-          error
-        );
-
-        /*
-           If export/download preparation fails, this function
-           never reaches the delete section.
-        */
-        alert(
-          "CLOSE FLIGHT FAILED.\n\n" +
-          "NO DATA WAS DELETED.\n\n" +
-          error.message
-        );
-
+        console.error("Close flight error:",error);
+        const message=clearing
+          ? "The archive is saved. Some active records may already have been cleared safely. Retry Close Flight to resume the same archive."
+          : archiveReady
+            ? "The archive is saved. This attempt did not clear active data. Retry Close Flight to resume."
+            : "The archive could not be completed. This attempt did not clear active data. Retry Close Flight after resolving the error.";
+        alert("CLOSE FLIGHT FAILED.\n\n"+message+"\n\n"+error.message);
+      }finally{
+        if(session&&!finished) await releaseArchiveClose(session);
+        closingFlight=false;
+        button.disabled=false;
+        button.innerText="CLOSE FLIGHT";
       }
-
     }
+
+
+    /* =========================================================
+       ADMIN+ / ARCHIVE (14.5)
+       Archive storage is separate from operational collections.
+       No archive is purged automatically. Six-month expiry is a review flag.
+       ========================================================= */
+    const ARCHIVES = "flightArchives";
+    const ARCHIVE_RECORDS = "flightArchiveRecords";
+    const ARCHIVE_LOCKS = "flightArchiveLocks";
+    const IMPORTED_AWBS = "awbImportRecords";
+    const ARCHIVE_TIMEZONE = "America/Winnipeg";
+    const ARCHIVE_BATCH = 150;
+    const ARCHIVE_LEASE_MS = 5 * 60 * 1000;
+    const ADMIN_PLUS_SCREENS = new Set(["archiveHistory","archiveFlightView","archiveULDView","adminAWBSearch","adminAWBImport","adminCombinedExport"]);
+    const CSV_HEADERS = ["DESTINATION3","FORM_NUMBER2","PO3","SHIPPER2","CONSIGNEE2","PCS2","WeightKgs2","Created_Date2","Commodity","Description"];
+    let archiveHistory = [];
+    let selectedArchive = null;
+    let closingFlight = false;
+    let adminPlusGeneration = 0;
+
+    function resetAdminPlus(){
+      adminPlusUnlocked = false;
+      adminPlusGeneration++;
+      archiveHistory = [];
+      selectedArchive = null;
+      const section = document.getElementById("adminPlusSection");
+      if(section) section.classList.add("hidden");
+      for(const id of ["archiveFlightList","archiveFlightSummary","archiveULDDetails","adminAWBResults","adminUploadStatus","combinedExportStatus"]){
+        const el = document.getElementById(id);
+        if(el) el.innerHTML = "";
+      }
+      for(const id of ["adminAWBInput","adminAWBFile"]){
+        const el = document.getElementById(id);
+        if(el) el.value = "";
+      }
+    }
+
+    function requireAdminPlus(){
+      if(!adminMenuUnlocked || !adminPlusUnlocked || !currentUser)
+        throw new Error("Admin+ access is required.");
+      return requireCurrentStation();
+    }
+
+    function adminPlusSession(){
+      return {station:requireAdminPlus(), generation:adminPlusGeneration};
+    }
+
+    function checkAdminPlus(session){
+      if(requireAdminPlus() !== session.station || adminPlusGeneration !== session.generation)
+        throw new Error("Admin+ session changed.");
+    }
+
+    function stationArchiveQuery(name, station, ...constraints){
+      if(!normalizeStation(station)) throw new Error("Invalid station.");
+      return query(collection(db,name),where("station","==",station),...constraints);
+    }
+
+    function asArchiveDate(value){
+      if(value === null || value === undefined || value === "") return null;
+      if(typeof value.toDate === "function") return value.toDate();
+      if(typeof value.seconds === "number") return new Date(value.seconds * 1000 + (value.nanoseconds || 0)/1000000);
+      const d = new Date(value);
+      return Number.isFinite(d.getTime()) ? d : null;
+    }
+
+    function archiveDateKey(value = new Date()){
+      const d = asArchiveDate(value);
+      if(!d) return "";
+      const parts = new Intl.DateTimeFormat("en-CA",{timeZone:ARCHIVE_TIMEZONE,year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(d);
+      const part = type => parts.find(p => p.type === type).value;
+      return part("year") + "-" + part("month") + "-" + part("day");
+    }
+
+    function archiveDateText(value){
+      const d = asArchiveDate(value);
+      return d ? d.toLocaleString("en-CA",{timeZone:ARCHIVE_TIMEZONE}) : "";
+    }
+
+    function archiveExpiresOn(dateKey){
+      const [y,m,d] = dateKey.split("-").map(Number);
+      const end = new Date(Date.UTC(y,m-1+6,1));
+      const day = Math.min(d,new Date(Date.UTC(end.getUTCFullYear(),end.getUTCMonth()+1,0)).getUTCDate());
+      return end.getUTCFullYear() + "-" + String(end.getUTCMonth()+1).padStart(2,"0") + "-" + String(day).padStart(2,"0");
+    }
+
+    function isArchiveExpired(flight){
+      return archiveDateKey() >= (flight.expiresOn || archiveExpiresOn(flight.closedDate));
+    }
+
+    function archiveAWB(value){
+      const str = String(value ?? "").trim().toUpperCase();
+      const full = str.match(/^518-[A-Z]{3}-(\d{8})$/);
+      return full ? full[1] : validateAWBNumber(str);
+    }
+
+    function snapshotRows(snapshot){
+      return snapshot.docs.map(d => ({id:d.id,data:d.data()}));
+    }
+
+    function archiveRecordId(flightId,kind,originalId){
+      return flightId + "_" + kind + "_" + originalId;
+    }
+
+    function archiveStable(value){
+      if(value === null || typeof value !== "object") return value;
+      if(typeof value.seconds === "number" && typeof value.nanoseconds === "number")
+        return {seconds:value.seconds,nanoseconds:value.nanoseconds};
+      if(value instanceof Date) return value.toISOString();
+      if(Array.isArray(value)) return value.map(archiveStable);
+      if(typeof value.toJSON === "function") return archiveStable(value.toJSON());
+      return Object.fromEntries(Object.keys(value).sort().map(k => [k,archiveStable(value[k])]));
+    }
+
+    function archiveEqual(a,b){
+      return JSON.stringify(archiveStable(a)) === JSON.stringify(archiveStable(b));
+    }
+
+    function archiveChunks(items,size = ARCHIVE_BATCH){
+      const groups = [];
+      for(let i=0;i<items.length;i+=size) groups.push(items.slice(i,i+size));
+      return groups;
+    }
+
+    async function getArchiveManifests(station){
+      const snap = await getDocsFromServer(stationArchiveQuery(ARCHIVES,station));
+      return snap.docs.map(d => ({...d.data(),id:d.id})).sort((a,b) => (asArchiveDate(b.closedAt)?.getTime() || 0) - (asArchiveDate(a.closedAt)?.getTime() || 0));
+    }
+
+    async function getArchiveRecords(station,flightId){
+      return snapshotRows(await getDocsFromServer(stationArchiveQuery(ARCHIVE_RECORDS,station,where("flightId","==",flightId)))).map(r => ({...r.data,id:r.id}));
+    }
+
+    async function getActiveFlightRecords(station){
+      const [ulds,scans] = await Promise.all([
+        getDocsFromServer(stationArchiveQuery("ulds",station)),
+        getDocsFromServer(stationArchiveQuery("scans",station))
+      ]);
+      return {ulds:snapshotRows(ulds),scans:snapshotRows(scans)};
+    }
+
+    // A station lock keeps two flight-close operations from starting separate archives.
+    // If a prior attempt failed, keep the same archive ID and resume it.
+    async function claimArchiveClose(station,user){
+      const lockRef = doc(db,ARCHIVE_LOCKS,station);
+      const newRef = doc(collection(db,ARCHIVES));
+      const owner = newRef.id;
+      return runTransaction(db,async tx => {
+        const lockSnap = await tx.get(lockRef);
+        const lock = lockSnap.exists() ? lockSnap.data() : null;
+        if(lock && Number(lock.leaseUntil || 0) > Date.now())
+          throw new Error("Another device is closing this station's flight. Wait for it to finish, or retry after five minutes.");
+        const flightRef = lock?.flightId ? doc(db,ARCHIVES,lock.flightId) : newRef;
+        const old = lock?.flightId ? await tx.get(flightRef) : null;
+        if(old && (!old.exists() || old.data().station !== station))
+          throw new Error("Flight archive recovery record is missing or has the wrong station. No active data was cleared.");
+        const manifest = old?.exists() ? old.data() : {
+          station,closedBy:user,closedDate:archiveDateKey(),status:"preparing"
+        };
+        if(!["preparing","ready"].includes(manifest.status))
+          throw new Error("Unexpected archive state: " + manifest.status);
+        if(!old?.exists()) tx.set(flightRef,{...manifest,closedAt:serverTimestamp(),expiresOn:archiveExpiresOn(manifest.closedDate)});
+        tx.set(lockRef,{station,flightId:flightRef.id,owner,leaseUntil:Date.now()+ARCHIVE_LEASE_MS});
+        return {station,flightId:flightRef.id,flightRef,lockRef,owner,manifest};
+      });
+    }
+
+    function assertArchiveLock(snapshot,session){
+      if(!snapshot.exists() || snapshot.data().owner !== session.owner || snapshot.data().flightId !== session.flightId)
+        throw new Error("Flight-close lock was lost. The archive and any uncleared active records were retained.");
+    }
+
+    async function renewArchiveClose(session){
+      await runTransaction(db,async tx => {
+        const snap = await tx.get(session.lockRef);
+        assertArchiveLock(snap,session);
+        tx.update(session.lockRef,{leaseUntil:Date.now()+ARCHIVE_LEASE_MS});
+      });
+    }
+
+    async function releaseArchiveClose(session){
+      if(!session) return;
+      try{
+        await runTransaction(db,async tx => {
+          const snap = await tx.get(session.lockRef);
+          if(snap.exists() && snap.data().owner === session.owner)
+            tx.update(session.lockRef,{leaseUntil:0});
+        });
+      }catch(error){console.warn("Could not release flight-close lease:",error);}
+    }
+
+    function syntheticSnapshot(records){
+      return {forEach(fn){records.forEach(r => fn({id:r.originalId,data:() => r.data}));}};
+    }
+
+    async function stageFlightArchive(session){
+      const active = await getActiveFlightRecords(session.station);
+      if(!active.ulds.length) throw new Error("There are no ULDs to archive.");
+      if(!active.ulds.some(r => r.data.status === "CLOSED")) throw new Error("There are no CLOSED ULDs to export.");
+      const toRecord = (kind,r) => ({
+        station:session.station,flightId:session.flightId,kind,originalId:r.id,
+        awb:kind === "scan" ? (archiveAWB(r.data.code) || "") : "",data:r.data
+      });
+      const records = [
+        ...active.ulds.map(r => toRecord("uld",r)),
+        ...active.scans.filter(r => r.data.inventoryType !== LEFTOVER_TYPE).map(r => toRecord("scan",r))
+      ];
+      const expected = new Map(records.map(r => [archiveRecordId(session.flightId,r.kind,r.originalId),r]));
+      // Retry of a failed staging step: no active docs have been removed yet.
+      const prior = await getArchiveRecords(session.station,session.flightId);
+      const obsolete = prior.filter(r => !expected.has(r.id));
+      for(const group of archiveChunks(obsolete)){
+        await renewArchiveClose(session);
+        const batch = writeBatch(db);
+        group.forEach(r => batch.delete(doc(db,ARCHIVE_RECORDS,r.id)));
+        await batch.commit();
+      }
+      for(const group of archiveChunks(records)){
+        await renewArchiveClose(session);
+        const batch = writeBatch(db);
+        group.forEach(r => batch.set(doc(db,ARCHIVE_RECORDS,archiveRecordId(session.flightId,r.kind,r.originalId)),r));
+        await batch.commit();
+      }
+      // Verify committed copies from the server before enabling deletion.
+      const saved = await getArchiveRecords(session.station,session.flightId);
+      if(saved.length !== expected.size || saved.some(r => !expected.has(r.id) || !archiveEqual(r.data,expected.get(r.id).data)))
+        throw new Error("Archive verification failed. No active flight data was cleared.");
+      const maxPayloadLbs = await getMaxPayloadLbs(session.station);
+      await runTransaction(db,async tx => {
+        const lock = await tx.get(session.lockRef);
+        assertArchiveLock(lock,session);
+        tx.update(session.flightRef,{status:"ready",uldCount:active.ulds.length,scanCount:records.length-active.ulds.length,maxPayloadLbs});
+        tx.update(session.lockRef,{leaseUntil:Date.now()+ARCHIVE_LEASE_MS});
+      });
+      return saved;
+    }
+
+    async function clearVerifiedArchiveRecords(session,records){
+      let retained = 0;
+      for(const group of archiveChunks(records)){
+        const skipped = await runTransaction(db,async tx => {
+          const lock = await tx.get(session.lockRef);
+          assertArchiveLock(lock,session);
+          const refs = group.map(r => doc(db,r.kind === "uld" ? "ulds" : "scans",r.originalId));
+          const snaps = await Promise.all(refs.map(ref => tx.get(ref)));
+          let changed = 0;
+          snaps.forEach((snap,i) => {
+            if(!snap.exists()) return;
+            const data = snap.data();
+            // A concurrent scan/ULD change is never destroyed by a stale archive.
+            if(data.station !== session.station || data.inventoryType === LEFTOVER_TYPE || !archiveEqual(data,group[i].data)){
+              changed++;
+              return;
+            }
+            tx.delete(refs[i]);
+          });
+          tx.update(session.lockRef,{leaseUntil:Date.now()+ARCHIVE_LEASE_MS});
+          return changed;
+        });
+        retained += skipped;
+      }
+      return retained;
+    }
+
+    async function finishArchiveClose(session,retained){
+      await runTransaction(db,async tx => {
+        const lock = await tx.get(session.lockRef);
+        assertArchiveLock(lock,session);
+        tx.update(session.flightRef,{status:"complete",completedAt:serverTimestamp(),retainedActiveCount:retained});
+        tx.delete(session.lockRef);
+      });
+    }
+
+    /* Archive UI */
+    const ap = id => document.getElementById(id);
+    const apText = value => escapeHTML(String(value ?? ""));
+    const apULDId = r => String(r.data.uldId || r.originalId || "");
+    const apScanULD = r => String(r.data.uldId || (r.data.positionId === "[REMOVED]" ? "" : r.data.positionId) || "");
+    const apCargo = d => d.cargoType || (Array.isArray(d.cargoTypes) ? d.cargoTypes.join(", ") : "");
+    const apPOs = d => Array.isArray(d.purchaseOrders) ? d.purchaseOrders.join(", ") : "";
+    const apStatus = r => r.data.inventoryType === LEFTOVER_TYPE ? "LEFTOVER" : r.data.positionId === "[REMOVED]" ? "OFFLOADED" : "ALLOCATED";
+    const apWeight = n => n === "" || n == null || !Number.isFinite(Number(n)) ? "" : Math.round(Number(n));
+    function apTable(headers,rows){
+      return '<div class="adminPlusTableWrap"><table><thead><tr>'+headers.map(h=>'<th>'+apText(h)+'</th>').join("")+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(v=>'<td>'+apText(v)+'</td>').join("")+'</tr>').join("")+'</tbody></table></div>';
+    }
+    function apFacts(pairs){
+      return '<dl class="archiveFacts">'+pairs.map(([k,v])=>'<dt>'+apText(k)+'</dt><dd>'+apText(v === "" || v == null ? "—" : v)+'</dd>').join("")+'</dl>';
+    }
+    function apValue(v){
+      if(v == null) return "";
+      if(typeof v === "object" && typeof v.seconds === "number") return archiveDateText(v);
+      if(Array.isArray(v)) return v.map(apValue).join(", ");
+      if(typeof v === "object") return JSON.stringify(archiveStable(v));
+      return String(v);
+    }
+    function apAllFields(d){return Object.entries(d).map(([k,v])=>[k,apValue(v)]);}
+    function apError(id,error,session){
+      console.error(error);
+      try{if(session) checkAdminPlus(session); else requireAdminPlus(); ap(id).innerText = error.message || String(error);}catch{}
+    }
+    window.backFromAdminPlus = () => {
+      selectedArchive = null;
+      if(!adminPlusUnlocked) return goHome();
+      switchScreen("adminMenu");
+    };
+    window.backFromArchiveFlight = () => {
+      selectedArchive = null;
+      if(!adminPlusUnlocked) return goHome();
+      switchScreen("archiveHistory");
+    };
+    window.backFromArchiveULD = () => {
+      if(!adminPlusUnlocked || !selectedArchive) return backFromArchiveFlight();
+      switchScreen("archiveFlightView");
+    };
+
+    window.openArchiveHistory = async () => {
+      try{
+        const station = requireAdminPlus();
+        ap("archiveStation").innerText = "Station: " + station + " • Flights over 6 months are marked expired; only Admin+ can delete.";
+        switchScreen("archiveHistory");
+        await refreshArchiveHistory();
+      }catch(error){alert(error.message);}
+    };
+    window.refreshArchiveHistory = async () => {
+      let session;
+      try{
+        session = adminPlusSession();
+        ap("archiveHistoryStatus").innerText = "Loading flight history...";
+        const data = await getArchiveManifests(session.station);
+        checkAdminPlus(session);
+        archiveHistory = data;
+        const select = ap("archiveDate"), previous = select.value;
+        select.replaceChildren();
+        const dates = [...new Set(data.map(f=>f.closedDate).filter(Boolean))].sort().reverse();
+        for(const date of dates){
+          const option = document.createElement("option");
+          option.value=date; option.textContent=date; select.appendChild(option);
+        }
+        if(dates.includes(previous)) select.value=previous;
+        ap("archiveHistoryStatus").innerText = data.length ? data.length+" archived flight(s)" : "No archived flights for this station.";
+        renderArchiveFlights();
+      }catch(error){apError("archiveHistoryStatus",error,session);}
+    };
+    window.renderArchiveFlights = () => {
+      try{
+        requireAdminPlus();
+        const result = ap("archiveFlightList");
+        result.replaceChildren();
+        const flights = archiveHistory.filter(f=>f.closedDate===ap("archiveDate").value);
+        for(const f of flights){
+          const card = document.createElement("div");
+          card.className="archiveCard";
+          card.innerHTML='<div class="infoTitle">'+apText(archiveDateText(f.closedAt) || f.closedDate)+'</div>'+
+            apFacts([["Closed by",f.closedBy],["ULDs",f.uldCount],["Scan records",f.scanCount],["Status",f.status],["Review date",f.expiresOn]])+
+            (isArchiveExpired(f) ? '<div class="archiveExpired">EXPIRED • review for deletion</div>' : "");
+          if(f.status==="complete" || f.status==="ready"){
+            const view=document.createElement("button"); view.textContent="VIEW FLIGHT"; view.onclick=()=>viewArchivedFlight(f.id); card.appendChild(view);
+          }
+          if(f.status==="complete" || f.status==="deleting"){
+            const del=document.createElement("button"); del.className="closeFlightButton"; del.textContent=f.status==="deleting"?"RESUME DELETE":"DELETE ARCHIVED FLIGHT"; del.onclick=()=>deleteArchivedFlight(f.id); card.appendChild(del);
+          }
+          if(f.status==="ready" || f.status==="preparing"){
+            const p=document.createElement("p"); p.textContent="Close Flight is incomplete. Resume Close Flight from Admin Menu to finish safely."; card.appendChild(p);
+          }
+          result.appendChild(card);
+        }
+      }catch(error){apError("archiveHistoryStatus",error);}
+    };
+    window.viewArchivedFlight = async id => {
+      let session;
+      try{
+        session=adminPlusSession();
+        const snap=await getDocFromServer(doc(db,ARCHIVES,id));
+        if(!snap.exists() || snap.data().station!==session.station || !["complete","ready"].includes(snap.data().status)) throw new Error("Flight is no longer available.");
+        const records=await getArchiveRecords(session.station,id);
+        checkAdminPlus(session);
+        const f={...snap.data(),id};
+        selectedArchive={flight:f,records};
+        switchScreen("archiveFlightView");
+        const ulds=records.filter(r=>r.kind==="uld").sort((a,b)=>{
+          const ac=a.data.status==="CLOSED",bc=b.data.status==="CLOSED";
+          if(ac!==bc) return ac?1:-1;
+          return String(ac?a.data.uldLocation:apULDId(a)).localeCompare(String(bc?b.data.uldLocation:apULDId(b)),undefined,{numeric:true});
+        });
+        const scans=records.filter(r=>r.kind==="scan");
+        const lbs=ulds.reduce((n,r)=>n+(Number(r.data.weightLbs)||0),0);
+        const kg=ulds.reduce((n,r)=>n+(Number(r.data.weightKg)||0),0);
+        const belly=r=>/\bBELLY\b/i.test(apULDId(r)+" "+apCargo(r.data)+" "+(r.data.description||""));
+        const max=Number(f.maxPayloadLbs);
+        let html='<div class="archiveCard">'+apFacts([["Station",f.station],["Flight closed",archiveDateText(f.closedAt)],["Closed by",f.closedBy],["Total flight weight",apWeight(lbs)+" LBS / "+apWeight(kg)+" KGS"],["ULDs built (excluding Belly)",ulds.filter(r=>!belly(r)).length],["Scan records",scans.length],["Max Payload",max>0?apWeight(max)+" LBS":""],["Leftover Flight Weight",max>0?apWeight(max-lbs)+" LBS":""]])+'</div>';
+        html+='<div class="adminPlusTableWrap"><table><thead><tr><th>ULD</th><th>Weight</th><th>Cargo Type</th><th>Location</th><th>AWBs / SKID</th></tr></thead><tbody>';
+        ulds.forEach((r,i)=>{
+          const d=r.data, matching=scans.filter(s=>apScanULD(s)===apULDId(r) && apStatus(s)==="ALLOCATED");
+          html+='<tr tabindex="0" role="button" data-archive-uld="'+i+'" class="'+(d.status==="CLOSED"?"archiveClosed":"archiveOpen")+'"><td>'+apText(apULDId(r))+'</td><td>'+apText(d.status==="CLOSED"?apWeight(d.weightLbs)+" LBS / "+apWeight(d.weightKg)+" KGS":"OPEN")+'</td><td>'+apText(apCargo(d))+'</td><td>'+apText(d.uldLocation)+'</td><td>'+matching.length+' / '+matching.filter(s=>s.data.skid===true).length+'</td></tr>';
+        });
+        html+='</tbody></table></div>';
+        const orphans=scans.filter(r=>!ulds.some(u=>apULDId(u)===apScanULD(r)));
+        if(orphans.length) html+='<div class="infoTitle">Other / unassigned scan history</div>'+apScanTable(orphans);
+        const el=ap("archiveFlightSummary"); el.innerHTML=html;
+        const activate=e=>{const row=e.target.closest("[data-archive-uld]");if(row) viewArchivedULD(ulds[Number(row.dataset.archiveUld)]?.originalId);};
+        el.onclick=activate; el.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();activate(e);}};
+      }catch(error){apError("archiveHistoryStatus",error,session);}
+    };
+    function apScanTable(scans){
+      return apTable(["AWB","Status","Scanned at","Scanned by","SKID","AWB kg","Offloaded at","Offloaded by"],scans.map(r=>[archiveAWB(r.data.code)||r.data.code,apStatus(r),archiveDateText(r.data.scannedAt),r.data.scannedBy,r.data.skid?"S":"",r.data.weightKg,archiveDateText(r.data.offloadedAt),r.data.offloadedBy]));
+    }
+    window.viewArchivedULD = id => {
+      try{
+        requireAdminPlus();
+        const r=selectedArchive?.records.find(r=>r.kind==="uld" && r.originalId===id);
+        if(!r) return;
+        const d=r.data,scans=selectedArchive.records.filter(s=>s.kind==="scan" && apScanULD(s)===apULDId(r));
+        scans.sort((a,b)=>(asArchiveDate(a.data.scannedAt)?.getTime()||0)-(asArchiveDate(b.data.scannedAt)?.getTime()||0));
+        ap("archiveULDDetails").innerHTML='<div class="archiveCard '+(d.status==="CLOSED"?"archiveClosed":"archiveOpen")+'"><div class="infoTitle">ULD: '+apText(apULDId(r))+'</div>'+
+          apFacts([["Status",d.status],["Closed by",d.closedBy],["Closed at",archiveDateText(d.closedAt)],["Weight",d.status==="CLOSED"?apWeight(d.weightLbs)+" LBS / "+apWeight(d.weightKg)+" KGS":"—"],["Location",d.uldLocation],["Cargo Type",apCargo(d)],["POs",apPOs(d)],["Total POs",Array.isArray(d.purchaseOrders)?d.purchaseOrders.length:0],["SKIDs",scans.filter(s=>s.data.skid && apStatus(s)==="ALLOCATED").length]])+'</div>'+
+          apScanTable(scans)+'<details><summary>All ULD fields</summary>'+apFacts(apAllFields(d))+'</details>'+
+          '<details><summary>All scan records</summary>'+scans.map(scan=>'<div class="archiveCard"><strong>'+apText(archiveAWB(scan.data.code)||scan.data.code)+'</strong>'+apFacts(apAllFields(scan.data))+'</div>').join("")+'</details>';
+        switchScreen("archiveULDView");
+      }catch(error){alert(error.message);}
+    };
+    window.deleteArchivedFlight = async id => {
+      let session;
+      try{
+        session=adminPlusSession();
+        const ref=doc(db,ARCHIVES,id), snap=await getDocFromServer(ref);
+        if(!snap.exists() || snap.data().station!==session.station || !["complete","deleting"].includes(snap.data().status)) throw new Error("Flight cannot be deleted.");
+        const confirmed=await showConfirmation("DELETE ARCHIVED FLIGHT","Permanently delete this flight from "+session.station+" dated "+snap.data().closedDate+"? Uploaded AWB information and current flight data will not be deleted.");
+        if(!confirmed) return;
+        checkAdminPlus(session);
+        await runTransaction(db,async tx=>{
+          const current=await tx.get(ref);
+          if(!current.exists() || current.data().station!==session.station || !["complete","deleting"].includes(current.data().status)) throw new Error("Flight can no longer be deleted.");
+          tx.update(ref,{status:"deleting"});
+        });
+        const records=await getArchiveRecords(session.station,id);
+        for(const group of archiveChunks(records)){
+          checkAdminPlus(session);
+          const batch=writeBatch(db);
+          group.forEach(r=>batch.delete(doc(db,ARCHIVE_RECORDS,r.id)));
+          await batch.commit();
+        }
+        checkAdminPlus(session);
+        await deleteDoc(ref);
+        await refreshArchiveHistory();
+      }catch(error){apError("archiveHistoryStatus",error,session);}
+    };
+
+    /* AWB CSV import. Parser preserves quotes, commas, newlines, leading zeros and exact source text. */
+    function parseAdminCSV(text){
+      text=String(text).replace(/^\uFEFF/,"");
+      const output=[]; let row=[],field="",quoted=false,closed=false;
+      const finishField=()=>{row.push(field);field="";closed=false;};
+      const finishRow=()=>{finishField();if(row.some(v=>v.trim()!=="")) output.push(row);row=[];};
+      for(let i=0;i<text.length;i++){
+        const c=text[i];
+        if(quoted){
+          if(c==='"'){
+            if(text[i+1]==='"'){field+='"';i++;}
+            else{quoted=false;closed=true;}
+          }else field+=c;
+          continue;
+        }
+        if(c==='"' && field==="" && !closed){quoted=true;continue;}
+        if(c===","){finishField();continue;}
+        if(c==="\r"||c==="\n"){if(c==="\r"&&text[i+1]==="\n") i++;finishRow();continue;}
+        if(closed || c==='"') throw new Error("Invalid CSV quoting near record "+(output.length+1)+".");
+        field+=c;
+      }
+      if(quoted) throw new Error("CSV has an unclosed quoted field.");
+      if(field!==""||row.length||closed) finishRow();
+      if(output.length<2) throw new Error("CSV must contain a header and at least one data row.");
+      const headers=output.shift().map(h=>h.trim());
+      const lower=headers.map(h=>h.toLowerCase());
+      if(headers.some(h=>!h)||new Set(lower).size!==lower.length) throw new Error("CSV contains missing or duplicate column headers.");
+      for(const required of CSV_HEADERS) if(!lower.includes(required.toLowerCase())) throw new Error("Missing CSV column: "+required);
+      const canonical=headers.map(h=>CSV_HEADERS.find(c=>c.toLowerCase()===h.toLowerCase())||h);
+      const awbIndex=canonical.indexOf("FORM_NUMBER2");
+      const groups=new Map(); let duplicates=0;
+      output.forEach((r,i)=>{
+        if(r.length!==headers.length) throw new Error("CSV record "+(i+2)+" has "+r.length+" columns; expected "+headers.length+".");
+        const awb=archiveAWB(r[awbIndex]);
+        if(!awb) throw new Error("Invalid 8-digit AWB in CSV record "+(i+2)+". Check FORM_NUMBER2.");
+        if(!groups.has(awb)) groups.set(awb,{rows:[],seen:new Set()});
+        const g=groups.get(awb),key=JSON.stringify(r);
+        if(g.seen.has(key)){duplicates++;return;}
+        g.seen.add(key);g.rows.push({values:r});
+      });
+      for(const [awb,g] of groups){
+        if(new TextEncoder().encode(JSON.stringify({headers:canonical,rows:g.rows})).length>700000)
+          throw new Error("AWB "+awb+" has too much information for a single record. No file was imported.");
+      }
+      return {headers:canonical,groups,duplicates,rows:output.length};
+    }
+    window.openAdminAWBImport = () => {
+      try{requireAdminPlus();ap("adminAWBFile").value="";ap("adminUploadStatus").innerText="";switchScreen("adminAWBImport");}catch(error){alert(error.message);}
+    };
+    window.uploadAdminAWB = async () => {
+      let session,committed=0;
+      const button=ap("adminAWBUploadButton");
+      if(button.disabled) return;
+      button.disabled=true;
+      try{
+        session=adminPlusSession();
+        const file=ap("adminAWBFile").files[0];
+        if(!file) throw new Error("Choose a CSV file.");
+        const parsed=parseAdminCSV(await file.text());
+        checkAdminPlus(session);
+        if(!await showConfirmation("UPLOAD AWB DATA","Upload "+parsed.rows+" row(s) for "+parsed.groups.size+" AWB(s) at "+session.station+"? Existing data for these AWBs will be replaced.")) return;
+        checkAdminPlus(session);
+        for(const group of archiveChunks([...parsed.groups],50)){
+          checkAdminPlus(session);
+          const batch=writeBatch(db);
+          group.forEach(([awb,g])=>batch.set(doc(db,IMPORTED_AWBS,session.station+"_"+awb),{station:session.station,awb,headers:parsed.headers,rows:g.rows,sourceFile:file.name,uploadedBy:currentUser,uploadedAt:serverTimestamp()}));
+          await batch.commit();
+          committed+=group.length;
+          checkAdminPlus(session);
+          ap("adminUploadStatus").innerText="Uploaded "+committed+" / "+parsed.groups.size+" AWBs...";
+        }
+        ap("adminUploadStatus").innerText="Upload complete: "+committed+" AWBs, "+(parsed.rows-parsed.duplicates)+" distinct rows. "+parsed.duplicates+" duplicate rows skipped.";
+      }catch(error){apError("adminUploadStatus",new Error((committed?"Partially uploaded "+committed+" AWBs. Re-uploading the same file is safe. ":"")+error.message),session);}
+      finally{button.disabled=false;}
+    };
+
+    /* AWB search across current station, all completed archives and latest uploaded data. */
+    window.openAdminAWBSearch = () => {
+      try{
+        requireAdminPlus();stopBarcodeScanner();ap("adminAWBInput").value="";ap("adminAWBInput").inputMode="none";ap("adminAWBResults").innerHTML="";
+        switchScreen("adminAWBSearch");ap("adminAWBInput").focus();
+      }catch(error){alert(error.message);}
+    };
+    window.enableAdminAWBManual = () => {if(!adminPlusUnlocked)return;ap("adminAWBInput").inputMode="numeric";ap("adminAWBInput").blur();ap("adminAWBInput").focus();};
+    function apULDMap(records){return new Map(records.filter(r=>r.kind==="uld").map(r=>[apULDId(r),r.data]));}
+    function apActiveRecords(active){
+      return [
+        ...active.ulds.map(r=>({kind:"uld",originalId:r.id,data:r.data})),
+        ...active.scans.map(r=>({kind:"scan",originalId:r.id,data:r.data}))
+      ];
+    }
+    function apImportDetails(d){
+      if(!d) return "<p>No uploaded AWB information.</p>";
+      return '<div class="archiveCard">'+apFacts([["Source file",d.sourceFile],["Uploaded by",d.uploadedBy],["Uploaded at",archiveDateText(d.uploadedAt)]])+
+        (d.rows||[]).map((r,i)=>'<div class="infoTitle">Record '+(i+1)+'</div>'+apFacts((d.headers||[]).map((h,j)=>[h,r.values?.[j]??""]))).join("")+'</div>';
+    }
+    function apScanDetails(record,flight,uld){
+      return '<div class="archiveCard">'+apFacts([["Flight closed",flight?archiveDateText(flight.closedAt):"Current flight / inventory"],["Station",record.data.station],["ULD",apScanULD(record)],["Status",apStatus(record)],["Scanned at",archiveDateText(record.data.scannedAt)],["Scanned by",record.data.scannedBy],["Offloaded at",archiveDateText(record.data.offloadedAt)],["Offloaded by",record.data.offloadedBy],["SKID",record.data.skid?"Yes":"No"],["AWB Weight (kg)",record.data.weightKg],["Pieces",record.data.pieces],["ULD Status",uld?.status],["ULD Location",uld?.uldLocation],["ULD cargo type",uld?apCargo(uld):""],["ULD weight (kg)",uld?.weightKg],["ULD weight (lbs)",uld?.weightLbs],["POs",uld?apPOs(uld):""],["ULD closed by",uld?.closedBy]])+
+        '<details><summary>All scan fields</summary>'+apFacts(apAllFields(record.data))+'</details></div>';
+    }
+    window.searchAdminAWB = async () => {
+      let session;
+      clearTimeout(adminAWBScanTimer);
+      try{
+        session=adminPlusSession();
+        const awb=archiveAWB(ap("adminAWBInput").value);
+        if(!awb) throw new Error("Enter or scan a valid 8-digit AWB.");
+        ap("adminAWBInput").value=awb;
+        ap("adminAWBResults").innerText="Searching "+session.station+"...";
+        const [manifestList,archiveMatches,activeMatches,activeULDs,importDoc]=await Promise.all([
+          getArchiveManifests(session.station),
+          getDocsFromServer(stationArchiveQuery(ARCHIVE_RECORDS,session.station,where("awb","==",awb))),
+          getDocsFromServer(stationArchiveQuery("scans",session.station,where("code","==",awb))),
+          getDocsFromServer(stationArchiveQuery("ulds",session.station)),
+          getDocFromServer(doc(db,IMPORTED_AWBS,session.station+"_"+awb))
+        ]);
+        const flights=new Map(manifestList.filter(f=>f.status==="complete").map(f=>[f.id,f]));
+        const matches=snapshotRows(archiveMatches).map(r=>r.data).filter(r=>r.kind==="scan"&&flights.has(r.flightId));
+        const grouped=new Map();
+        for(const record of matches){
+          if(!grouped.has(record.flightId)) grouped.set(record.flightId,[]);
+          grouped.get(record.flightId).push(record);
+        }
+        const archiveMaps=new Map();
+        await Promise.all([...grouped.keys()].map(async id=>archiveMaps.set(id,apULDMap(await getArchiveRecords(session.station,id)))));
+        checkAdminPlus(session);
+        if(archiveAWB(ap("adminAWBInput").value)!==awb || currentScreenId!=="adminAWBSearch") return;
+        const uldMap=apULDMap(snapshotRows(activeULDs).map(r=>({kind:"uld",originalId:r.id,data:r.data})));
+        const active=snapshotRows(activeMatches).map(r=>({kind:"scan",originalId:r.id,data:r.data}));
+        let html='<div class="infoTitle">AWB '+apText(awb)+'</div><div class="infoTitle">Scan History ('+(active.length+matches.length)+')</div>';
+        active.forEach(r=>html+=apScanDetails(r,null,uldMap.get(apScanULD(r))));
+        for(const f of manifestList){
+          for(const r of grouped.get(f.id)||[]) html+=apScanDetails(r,f,archiveMaps.get(f.id).get(apScanULD(r)));
+        }
+        if(!active.length&&!matches.length) html+="<p>No scan history found.</p>";
+        html+='<div class="infoTitle">Uploaded AWB Data</div>'+apImportDetails(importDoc.exists()&&importDoc.data().station===session.station?importDoc.data():null);
+        ap("adminAWBResults").innerHTML=html;
+      }catch(error){apError("adminAWBResults",error,session);}
+    };
+    ap("adminAWBInput").addEventListener("keydown",e=>{
+      if((e.key==="Enter"||e.key==="Tab")&&currentScreenId==="adminAWBSearch"&&adminPlusUnlocked){e.preventDefault();searchAdminAWB();}
+    });
+    let adminAWBScanTimer=null;
+    ap("adminAWBInput").addEventListener("input",()=>{
+      clearTimeout(adminAWBScanTimer);
+      if(/^A\d{8}$/i.test(ap("adminAWBInput").value.trim())) adminAWBScanTimer=setTimeout(()=>{if(currentScreenId==="adminAWBSearch"&&adminPlusUnlocked) searchAdminAWB();},120);
+    });
+
+    /* Excel workbook: one row per scan on Flight Scans; Combined expands multiple imported matches.
+       Text identifiers stay text. Uploaded-only records are preserved on AWB Data. */
+    window.openAdminCombinedExport = () => {
+      try{
+        requireAdminPlus();
+        ap("combinedFrom").value="";ap("combinedTo").value="";ap("combinedActive").checked=true;ap("combinedExportStatus").innerText="";
+        switchScreen("adminCombinedExport");
+      }catch(error){alert(error.message);}
+    };
+    const SCAN_EXPORT_HEADERS=["Station","Flight ID","Flight Closed Date","Flight Closed At","Flight Closed By","Scan Record ID","AWB","ULD","Scan Status","Scanned At","Scanned By","Offloaded At","Offloaded By","SKID","Scan Pieces","Scan Weight KG","ULD Status","ULD Weight LBS","ULD Weight KG","ULD Cargo Type","ULD Location","ULD POs","ULD Closed By","ULD Closed At"];
+    function apScanExportRow(record,flight,uld,station){
+      const d=record.data;
+      return [station,flight?.id||"CURRENT",flight?.closedDate||"",archiveDateText(flight?.closedAt),flight?.closedBy||"",record.originalId,archiveAWB(d.code)||String(d.code||""),apScanULD(record),apStatus(record),archiveDateText(d.scannedAt),d.scannedBy||"",archiveDateText(d.offloadedAt),d.offloadedBy||"",d.skid?"Yes":"No",d.pieces??"",d.weightKg??"",uld?.status||"",uld?.weightLbs??"",uld?.weightKg??"",uld?apCargo(uld):"",uld?.uldLocation||"",uld?apPOs(uld):"",uld?.closedBy||"",archiveDateText(uld?.closedAt)];
+    }
+    function apImportRow(d,r,headers){
+      const cells=new Map((d.headers||[]).map((h,i)=>[h.toLowerCase(),r.values?.[i]??""]));
+      return headers.map(h=>cells.get(h.toLowerCase())??"");
+    }
+    function appendAdminSheet(workbook,name,headers,rows){
+      if(rows.length+1>1048576) throw new Error("The "+name+" sheet exceeds Excel's row limit. Export a smaller date range.");
+      if(headers.length>16384) throw new Error("Too many CSV columns for Excel.");
+      const ws=XLSX.utils.aoa_to_sheet([headers,...rows]);
+      ws["!cols"]=headers.map((h,i)=>({wch:Math.min(45,Math.max(14,h.length+2,...rows.slice(0,100).map(r=>String(r[i]??"").length+2)))}));
+      ws["!autofilter"]={ref:XLSX.utils.encode_range({s:{r:0,c:0},e:{r:rows.length,c:headers.length-1}})};
+      for(let i=0;i<headers.length;i++){const cell=ws[XLSX.utils.encode_cell({r:0,c:i})]; if(cell)cell.s={font:{bold:true,color:{rgb:"FFFFFF"}},fill:{fgColor:{rgb:"0B1F3A"}},alignment:{wrapText:true}};}
+      XLSX.utils.book_append_sheet(workbook,ws,name);
+    }
+    function buildCombinedWorkbook(station,flights,groups,imports,from,to,includeCurrent){
+      const headers=[...CSV_HEADERS];
+      const seen=new Set(headers.map(h=>h.toLowerCase()));
+      const importsByAWB=new Map();
+      imports.forEach(d=>{importsByAWB.set(d.awb,d);(d.headers||[]).forEach(h=>{if(!seen.has(h.toLowerCase())){seen.add(h.toLowerCase());headers.push(h);}});});
+      const scanRows=[], combinedRows=[], uldRows=[], flightRows=[], awbRows=[];
+      const matched=new Set();
+      for(const group of groups){
+        const f=group.flight,map=apULDMap(group.records);
+        const ulds=group.records.filter(r=>r.kind==="uld");
+        const scans=group.records.filter(r=>r.kind==="scan");
+        flightRows.push([station,f?.id||"CURRENT",f?.closedDate||"",archiveDateText(f?.closedAt),f?.closedBy||"",f?.expiresOn||"",ulds.length,scans.length,ulds.reduce((n,r)=>n+(Number(r.data.weightLbs)||0),0),ulds.reduce((n,r)=>n+(Number(r.data.weightKg)||0),0),f?.maxPayloadLbs??""]);
+        for(const r of ulds){const d=r.data;uldRows.push([station,f?.id||"CURRENT",f?.closedDate||"",apULDId(r),d.status||"",d.weightLbs??"",d.weightKg??"",apCargo(d),d.uldLocation||"",apPOs(d),d.createdBy||"",archiveDateText(d.createdAt),d.closedBy||"",archiveDateText(d.closedAt)]);}
+        for(const record of scans){
+          const row=apScanExportRow(record,f,map.get(apScanULD(record)),station);
+          scanRows.push(row);
+          const imported=importsByAWB.get(row[6]);
+          if(imported?.rows?.length){
+            matched.add(imported.awb);
+            for(const r of imported.rows) combinedRows.push([...row,"MATCHED",imported.sourceFile||"",archiveDateText(imported.uploadedAt),...apImportRow(imported,r,headers)]);
+          }else combinedRows.push([...row,"NO UPLOADED DATA","","",...headers.map(()=>"")]);
+        }
+      }
+      for(const d of imports){
+        for(const r of d.rows||[]){
+          const csvCells=apImportRow(d,r,headers);
+          awbRows.push([station,d.awb,matched.has(d.awb)?"MATCHED TO SELECTED SCAN":"NO SELECTED SCAN",d.sourceFile||"",d.uploadedBy||"",archiveDateText(d.uploadedAt),...csvCells]);
+          if(!matched.has(d.awb)){
+            const row=SCAN_EXPORT_HEADERS.map(()=>"");
+            row[0]=station;row[6]=d.awb;
+            combinedRows.push([...row,"NO SELECTED SCAN",d.sourceFile||"",archiveDateText(d.uploadedAt),...csvCells]);
+          }
+        }
+      }
+      const wb=XLSX.utils.book_new();
+      appendAdminSheet(wb,"Combined Data",[...SCAN_EXPORT_HEADERS,"AWB Match","CSV File","CSV Uploaded At",...headers.map(h=>"CSV "+h)],combinedRows);
+      appendAdminSheet(wb,"Flight Scans",SCAN_EXPORT_HEADERS,scanRows);
+      appendAdminSheet(wb,"AWB Data",["Station","AWB","Match","CSV File","Uploaded By","Uploaded At",...headers],awbRows);
+      appendAdminSheet(wb,"ULDs",["Station","Flight ID","Closed Date","ULD","Status","Weight LBS","Weight KG","Cargo Type","Location","POs","Created By","Created At","Closed By","Closed At"],uldRows);
+      appendAdminSheet(wb,"Flights",["Station","Flight ID","Closed Date","Closed At","Closed By","Review Date","ULD Count","Scan Count","Total LBS","Total KG","Max Payload LBS"],flightRows);
+      appendAdminSheet(wb,"Report Notes",["Item","Value"],[["Station",station],["Archive date from",from||"All"],["Archive date to",to||"All"],["Current and leftover included",includeCurrent?"Yes":"No"],["Completed archived flights",flights.length],["Combined Data","One row per scan × matching CSV record; unmatched scan and CSV-only rows are also retained. Repeated scan/ULD weights must not be summed."],["Flight Scans","One row per scan, including offloaded records."],["AWB Data","Latest uploaded data for every AWB at this station, including unmatched records."],["CSV values","Preserved as text; source scientific notation is not reconstructed."]]);
+      return {wb,scanCount:scanRows.length,combinedCount:combinedRows.length,importCount:awbRows.length};
+    }
+    window.exportAdminCombined = async () => {
+      let session;
+      const button=ap("combinedExportButton");
+      if(button.disabled) return;
+      button.disabled=true;
+      try{
+        session=adminPlusSession();
+        const from=ap("combinedFrom").value,to=ap("combinedTo").value,includeCurrent=ap("combinedActive").checked;
+        if(from&&to&&from>to) throw new Error("From date cannot be after To date.");
+        ap("combinedExportStatus").innerText="Loading flight and AWB data...";
+        const [manifests,importSnapshot]=await Promise.all([getArchiveManifests(session.station),getDocsFromServer(stationArchiveQuery(IMPORTED_AWBS,session.station))]);
+        const flights=manifests.filter(f=>f.status==="complete"&&(!from||f.closedDate>=from)&&(!to||f.closedDate<=to));
+        const groups=[];
+        for(const flight of flights){
+          checkAdminPlus(session);
+          groups.push({flight,records:await getArchiveRecords(session.station,flight.id)});
+        }
+        if(includeCurrent) groups.push({flight:null,records:apActiveRecords(await getActiveFlightRecords(session.station))});
+        checkAdminPlus(session);
+        const imports=snapshotRows(importSnapshot).map(r=>r.data);
+        const result=buildCombinedWorkbook(session.station,flights,groups,imports,from,to,includeCurrent);
+        XLSX.writeFile(result.wb,"CalmAir_Combined_"+session.station+"_"+archiveDateKey()+".xlsx");
+        ap("combinedExportStatus").innerText="Excel download started. "+result.scanCount+" scan records, "+result.combinedCount+" joined rows, "+result.importCount+" uploaded AWB rows.";
+      }catch(error){apError("combinedExportStatus",error,session);}
+      finally{button.disabled=false;}
+    };
 
 
     /* =========================================================
@@ -13925,7 +14654,20 @@
           "backToAdminMenuFromResetPassword",
 
         closeFlight:
-          "backToAdminMenuFromCloseFlight",
+          "backFromCloseFlight",
+
+        archiveHistory:
+          "backFromAdminPlus",
+        archiveFlightView:
+          "backFromArchiveFlight",
+        archiveULDView:
+          "backFromArchiveULD",
+        adminAWBSearch:
+          "backFromAdminPlus",
+        adminAWBImport:
+          "backFromAdminPlus",
+        adminCombinedExport:
+          "backFromAdminPlus",
 
         exportClosedULD:
           "backToAdminMenuFromExport"
@@ -14004,4 +14746,3 @@
 
     </body>
     </html>
-<script>document.addEventListener("DOMContentLoaded",()=>setTimeout(updateUniversalScreenNavigation,0));</script>
