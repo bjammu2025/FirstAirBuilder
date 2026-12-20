@@ -2837,29 +2837,49 @@
     .adminPlusContent .archiveFacts{font-size:1rem;line-height:1.5;text-align:left;display:grid;grid-template-columns:minmax(100px,1fr) minmax(0,1.4fr);gap:5px 12px;}
     .adminPlusContent .archiveFacts dt{font-weight:700;}
     .adminPlusContent .archiveFacts dd{margin:0;white-space:pre-wrap;}
-    #adminAWBSearch{max-width:none!important;width:100%!important;min-width:0;text-align:left}
-    #adminAWBSearch h3{margin:6px 0 14px;font-size:24px}
-    #awbDesk{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;background:#eef2f6;border:1px solid #9caabb;padding:16px;border-radius:12px}
-    #awbDesk label{display:block;width:100%;margin:0;font-size:14px;color:#18334e!important}
-    #awbDesk input,#awbDesk select,#adminAWBSearch form button,#adminAWBResults button{box-sizing:border-box!important;font:inherit!important;font-size:15px!important;min-height:0!important;height:38px!important;margin:4px 0 0!important;padding:6px 10px!important;border-radius:6px!important}
-    #awbDesk input,#awbDesk select{display:block;width:100%!important;text-align:left!important;background:white!important;border:1px solid #8396ab!important;color:#10263f!important;text-transform:none!important}
-    #adminAWBSearch .deskActions{display:flex;align-items:center;gap:10px;grid-column:1/-1;flex-wrap:wrap}
-    #adminAWBSearch form button,#adminAWBResults button{width:auto!important;min-width:0!important;background:#102d50!important;color:white!important;cursor:pointer}
-    #adminAWBSearch #deskClear,#adminAWBSearch #deskRefresh{background:white!important;color:#102d50!important;border:1px solid #8296ad!important}
-    #deskStatus{font-size:15px;font-weight:bold;margin:14px 0}
-    #adminAWBResults .deskGrid{overflow:auto;max-height:58vh;background:white;border-radius:8px}
-    #adminAWBResults table{border-collapse:separate;border-spacing:0;table-layout:auto;width:100%;font-size:14px}
-    #adminAWBResults td,#adminAWBResults th{font:14px Arial,sans-serif!important;text-align:left!important;padding:9px!important;border:0!important;border-bottom:1px solid #d2dce7!important;white-space:nowrap;color:#10263f!important;background:white!important}
-    #adminAWBResults tr:nth-child(even) td{background:#edf3f9!important}
-    #adminAWBResults tr:hover td{background:#d9ebff!important}
-    #adminAWBResults tr>:first-child{position:sticky;left:0;z-index:1;font-weight:bold!important}
-    #adminAWBResults th{position:sticky;top:0;z-index:2;background:#102d50!important;padding:0!important}
+    #adminAWBSearch{max-width:none!important;min-width:0;width:100%!important;text-align:left;background:white!important;padding:62px 6px 20px!important;min-height:100vh}
+    body:has(#adminAWBSearch.visible)>.container{background:white!important;padding:0!important}
+    #awbDesk{border-top:1px solid #19283d;margin:0;padding-top:12px;font:12px Arial,sans-serif;color:#121820}
+    #awbDesk .freightPanel{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:22px;row-gap:10px;background:#eaeaea;border:1px solid #c7c7c7;border-radius:4px;padding:6px 6px 8px}
+    #awbDesk .wideSearch{grid-column:1/-1}
+    #awbDesk label,#rangeCaption{display:block;min-width:0;width:100%;font:bold 12px/15px Arial,sans-serif!important;margin:0!important;text-align:left!important;color:#101010!important}
+    #awbDesk input,#awbDesk select{display:block;box-sizing:border-box!important;width:100%!important;max-width:none!important;min-width:0!important;min-height:0!important;height:27px!important;padding:3px 8px!important;margin:3px 0 0!important;border-radius:1px!important;border:1px solid #c6c6c6!important;background:#fff!important;color:#16202a!important;text-align:left!important;text-transform:none!important;font:12px Arial,sans-serif!important;box-shadow:inset 0 1px 2px #00000009!important}
+    #awbDesk input::placeholder{color:#777!important;opacity:1}
+    #awbDesk input:focus,#awbDesk select:focus{outline:2px solid #4572a2!important;outline-offset:0}
+    #awbDesk .rangeInputs{display:grid;grid-template-columns:1fr 1fr}
+    #awbDesk .rangeInputs label{position:relative}
+    #awbDesk .rangeInputs input{border-color:#547457!important}
+    #awbDesk .rangeInputs span{position:absolute;left:2px;right:24px;top:5px;bottom:2px;background:white;pointer-events:none;padding:0 6px;display:flex;align-items:center;font:12px Arial;color:#111!important}
+    #awbDesk .rangeInputs input:focus+span{display:none}
+    #awbDesk .rangeInputs label+label{margin-left:-1px!important}
+    #keywordHelp,#awbDesk .fieldNote{font:12px/16px Arial;color:#202020!important;margin-top:4px}
+    #extraSearch summary{font:12px Arial;color:#274260!important;cursor:pointer;width:fit-content}
+    #awbDesk .advancedSearch{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-top:10px}
+    #adminAWBSearch .deskActions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;border-top:1px solid #19283d;margin-top:5px;padding-top:5px}
+    #adminAWBSearch #awbDesk button,#adminAWBResults button{display:inline-flex!important;justify-content:center;align-items:center;gap:4px;width:auto!important;min-width:0!important;min-height:0!important;height:27px!important;margin:0!important;padding:4px 10px!important;background:#142340!important;border:1px solid #142340!important;color:white!important;border-radius:3px!important;cursor:pointer;font:12px Arial,sans-serif!important}
+    #adminAWBSearch #awbDesk button[type=button]{background:white!important;border-color:#bcc7d3!important;color:#142340!important}
+    #adminAWBSearch #awbDesk #findAWB{margin-left:auto!important}
+    #adminAWBSearch #awbDesk button:hover:not(:disabled){box-shadow:0 0 0 2px #8dabcb!important}
+    #deskStatus{font:14px Arial;color:#142340!important;margin:12px 0}
+    @media(max-width:950px){#awbDesk .advancedSearch{grid-template-columns:repeat(3,minmax(0,1fr))}#awbDesk .freightPanel{grid-template-columns:1fr 1.5fr 1fr;column-gap:10px}}
+    @media(max-width:710px){#awbDesk .freightPanel{grid-template-columns:1fr}#awbDesk .advancedSearch{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    #adminAWBSearch #deskStatus:not(:empty){font:11px/15px Tahoma,Arial,sans-serif!important;background:#ececec;border:1px solid #c5c5c5;color:#14203c!important;padding:4px 6px;margin:8px 0 0}
+    #adminAWBResults .deskGrid{border-radius:0;border:1px solid #c5c5c5;max-height:65vh;max-width:100%}
+    #adminAWBResults table{border-collapse:separate;border-spacing:0;table-layout:auto;width:100%;margin:0}
+    #adminAWBResults th,#adminAWBResults td{height:23px!important;box-sizing:border-box!important;font:11px/14px Tahoma,Arial,sans-serif!important;text-align:left!important;white-space:nowrap!important;padding:4px 6px!important;color:#0d1934!important;border:0!important;border-right:1px solid #d4d4d4!important;border-bottom:1px solid #ddd!important;background:white!important}
+    #adminAWBResults tr:nth-child(even) td{background:#f7f8fa!important}
+    #adminAWBResults tr:hover td{background:#e5f0ff!important}
+    #adminAWBResults tr>:first-child{position:sticky;left:0;z-index:1}
+    #adminAWBResults th{position:sticky;top:0;z-index:2;padding:0!important;background:#16203f!important;border-right:1px solid #778093!important}
     #adminAWBResults th:first-child{z-index:3}
-    #adminAWBResults th button{border:0!important;white-space:nowrap;margin:0!important;font-size:14px!important}
-    #adminAWBResults th button:hover{background:#295689!important}
-    #adminAWBResults button:disabled{opacity:.45}
-    @media(max-width:950px){#awbDesk{grid-template-columns:repeat(2,minmax(0,1fr))}}
-
+    #adminAWBResults th button{justify-content:space-between;width:100%!important;white-space:nowrap!important;font:bold 11px/14px Tahoma,Arial,sans-serif!important;height:23px!important;background:#16203f!important;color:white!important;border:0!important;border-radius:0!important;padding:3px 6px!important;text-align:left!important;text-transform:none!important}
+    #adminAWBResults th button:hover{background:#2e436d!important}
+    #adminAWBResults th button span{color:white!important;font-size:12px!important}
+    #adminAWBSearch #copyMessage{font-size:12px}
+    #adminAWBSearch #deskFooter{display:flex;align-items:center;justify-content:flex-end;gap:8px;background:#ececec;padding:5px 8px;border:1px solid #ccc;color:#132243!important;font:12px Arial,sans-serif}
+    #adminAWBSearch #deskFooter label{margin:0!important;width:auto!important;font:12px Arial,sans-serif;color:#132243!important}
+    #adminAWBSearch #deskLimit{width:74px!important;min-width:0!important;height:26px!important;min-height:0!important;padding:2px 6px!important;margin:0!important;background:white!important;color:#132243!important;font:12px Arial!important;border:1px solid #aab4c1!important;border-radius:2px!important}
+    #deskRange{margin-right:auto;font-size:11px}
     #deskOptions{position:fixed;z-index:30000;background:white;color:#102d50;overflow:auto;overscroll-behavior:contain;box-sizing:border-box;border:1px solid #879aaf;border-radius:6px;box-shadow:0 6px 18px #102d5033;text-align:left;font:15px Arial,sans-serif}
     #deskOptions[hidden]{display:none!important}
     #deskOptions [role=option]{padding:10px;cursor:pointer;overflow-wrap:anywhere;border-bottom:1px solid #e6edf3}
@@ -2916,7 +2936,7 @@
       <h2>Calm Air Builder</h2>
 
       <div class="version">
-        V.14.18
+        V.14.20
       </div>
 
       <div class="infoBox">
@@ -3203,24 +3223,49 @@
       <button class="backButton" onclick="backFromArchiveULD()">← Back</button>
     </div>
     <div id="adminAWBSearch" class="screen adminPlusScreen">
-      <h3>Search AWB</h3>
-      <form id="awbDesk" autocomplete="off">
-        <label>Air waybill<input id="adminAWBInput" name="awb" role="combobox" aria-expanded="false" aria-controls="deskOptions" aria-autocomplete="list" placeholder="Full or partial number"></label>
-        <label>Shipper<input name="shipper" role="combobox" aria-expanded="false" aria-controls="deskOptions" aria-autocomplete="list"></label>
-        <label>Consignee<input name="consignee" role="combobox" aria-expanded="false" aria-controls="deskOptions" aria-autocomplete="list"></label>
-        <label>PO<input name="po"></label>
-        <label>Weight (kg)<input name="kg" type="number" min="0" step="any" placeholder="Exact weight"></label>
-        <label>Description<input name="description" placeholder="Any part of description"></label>
-        <label>Destination<input name="dest" role="combobox" aria-expanded="false" aria-controls="deskOptions" aria-autocomplete="list"></label>
-        <label>Filter dates by<select name="dateField"><option value="either">Receive or scanned date</option><option value="8">Receive date</option><option value="9">Scanned date</option></select></label>
-        <label>From<input type="date" name="from"></label>
-        <label>Through<input type="date" name="to"></label>
-        <div class="deskActions"><button type="submit">Search</button><button type="button" id="deskClear">Clear</button><button type="button" id="deskRefresh">Refresh data</button><button type="button" id="copyDesk" disabled>Copy all results</button><span id="copyMessage" role="status"></span></div>
+      <form id="awbDesk" autocomplete="off" aria-label="Search AWB">
+        <div class="freightPanel">
+          <label>Consignment Number<input id="adminAWBInput" name="awb" role="combobox" aria-expanded="false" aria-controls="deskOptions" aria-autocomplete="list" placeholder="Consignment Number"></label>
+          <div class="rangeField"><span id="rangeCaption">Creation Date Range</span>
+            <div class="rangeInputs">
+              <label><input type="date" name="from" aria-label="Start date"><span id="startDisplay" aria-hidden="true"></span></label>
+              <label><input type="date" name="to" aria-label="End date"><span id="endDisplay" aria-hidden="true"></span></label>
+            </div>
+          </div>
+          <label>To Airport<select name="dest" id="toAirport"><option value="">Any</option></select></label>
+          <div class="wideSearch">
+            <label>Keyword<input name="keyword" placeholder="Keyword" aria-describedby="keywordHelp"></label>
+            <div id="keywordHelp">Keyword searches goods descriptions, shipper and consignee names, and available addresses. Leave blank to show all matches.</div>
+          </div>
+          <details id="extraSearch" class="wideSearch">
+            <summary>More filters</summary>
+            <div class="advancedSearch">
+              <label>Shipper<input name="shipper" role="combobox" aria-expanded="false" aria-controls="deskOptions" aria-autocomplete="list"></label>
+              <label>Consignee<input name="consignee" role="combobox" aria-expanded="false" aria-controls="deskOptions" aria-autocomplete="list"></label>
+              <label>PO<input name="po"></label>
+              <label>Description<input name="description"></label>
+              <label>Weight (kg)<input name="kg" type="number" min="0" step="any" placeholder="Exact weight"></label>
+              <label>Filter dates by<select name="dateField"><option value="created">Creation date</option><option value="either">Receive or scanned date</option><option value="8">Receive date</option><option value="9">Scanned date</option></select></label>
+            </div>
+            <div class="fieldNote">If the CSV creation date is missing, the search uses the receive date, then the scan date. Clear removes all date limits.</div>
+          </details>
+        </div>
+        <div class="deskActions">
+          <button type="button" id="deskClear">Clear</button>
+          <button type="button" id="deskRefresh">Refresh data</button>
+          <button type="button" id="copyDesk" disabled>Copy all results</button>
+          <span id="copyMessage" role="status"></span>
+          <button type="submit" id="findAWB"><svg width="13" height="13" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M12 12L18 18"/></svg>Search</button>
+        </div>
       </form>
       <div id="deskOptions" role="listbox" aria-label="Matching values" hidden></div>
-      <div class="adminPlusNote">Combine filters or leave them blank to list all AWBs. For one day, enter the same date twice. Dates match either field by default. Scan times are Winnipeg local time.</div>
       <div id="deskStatus" role="status"></div>
       <div id="adminAWBResults"></div>
+      <div id="deskFooter">
+        <span id="deskRange" aria-live="polite"></span>
+        <label for="deskLimit">Results per page</label>
+        <select id="deskLimit"><option value="50">50</option><option value="100" selected>100</option><option value="all">All</option></select>
+      </div>
       <button class="backButton" onclick="backFromAdminPlus()">← Back</button>
     </div>
     <div id="adminAWBImport" class="screen adminPlusScreen">
@@ -4568,7 +4613,7 @@
        VERSION
        ========================================================= */
 
-    const CODE_VERSION = "14.18";
+    const CODE_VERSION = "14.20";
 
     /* =========================================================
        ZEBRA / ANDROID FULLSCREEN
@@ -14030,17 +14075,52 @@
     };
 
     // Desktop AWB search. Cache only the current screen's station snapshot.
-    const deskColumns=['Air waybill','Destination','Shipper','Consignee','PO','Description','Pieces','Weight (kg)','Receive date','Scanned date','Scanned by','Position ID'];
+    const deskColumns=['Consignment #','To','Shipper Name','Consignee Name','PO','Description','Pieces','Weight (kg)','Receive Date','Scanned Date','Scanned By','Position ID'];
     const deskCompare=new Intl.Collator('en-CA',{numeric:true,sensitivity:'base'});
     const deskClock=new Intl.DateTimeFormat('en-CA',{timeZone:ARCHIVE_TIMEZONE,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
     const deskForm=ap('awbDesk');
-    let deskTicket=0,deskCache=null,deskRows=[],deskPage=0,deskSort=9,deskDir=-1;
+    let searchAttempt=0,deskTicket=0,deskCache=null,deskRows=[],deskPage=0,deskSort=9,deskDir=-1;
+    function updateRange(){
+      const fields=deskForm.elements;
+      ap('rangeCaption').textContent=({created:'Creation Date Range',either:'Receive or Scanned Date Range',8:'Receive Date Range',9:'Scanned Date Range'})[fields.dateField.value];
+      for(const [k,id] of [['from','startDisplay'],['to','endDisplay']]){
+        const [y,m,d]=fields[k].value.split('-');
+        ap(id).textContent=y?d+'-'+'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')[Number(m)-1]+'-'+y:'Any date';
+      }
+    }
+    function airportChoices(rows){
+      const menu=ap('toAirport'),old=menu.value;
+      const values=new Map();
+      for(const row of rows){
+        const label=String(row[1]??'').trim();
+        if(label&&!values.has(label.toUpperCase()))values.set(label.toUpperCase(),label);
+      }
+      if(old&&!values.has(old.toUpperCase()))values.set(old.toUpperCase(),old);
+      menu.replaceChildren(new Option('Any',''));
+      for(const label of [...values.values()].sort(deskCompare.compare))menu.add(new Option(label,label));
+      menu.value=old;
+    }
+    function openSearchPanel(){
+      const session=adminPlusSession();
+      stopBarcodeScanner();deskReset();switchScreen('adminAWBSearch');
+      deskForm.elements.from.value=deskForm.elements.to.value=archiveDateKey();
+      updateRange();
+      ap('adminAWBInput').focus();
+      const menu=ap('toAirport');
+      menu.disabled=true;menu.options[0].textContent='Loading airports…';
+      const request=deskLoad(session);
+      request.catch(e=>{
+        if(currentScreenId==='adminAWBSearch')apError('deskStatus',e,session);
+      }).finally(()=>{
+        if(!deskPending&&menu.disabled){menu.disabled=false;menu.options[0].textContent='Any';}
+      });
+    }
     function deskReset(){
       ++deskTicket;deskHide();deskPending=null;deskCache=null;deskRows=[];deskPage=0;deskSort=9;deskDir=-1;
-      deskForm.reset();ap('copyDesk').disabled=true;ap('copyMessage').textContent='';ap('adminAWBResults').replaceChildren();ap('deskStatus').textContent='';
+      deskForm.reset();ap('extraSearch').open=false;airportChoices([]);updateRange();ap('copyDesk').disabled=true;ap('copyMessage').textContent='';ap('adminAWBResults').replaceChildren();ap('deskRange').textContent='';ap('deskStatus').textContent='';
     }
     window.openAdminAWBSearch=()=>{
-      try{requireAdminPlus();stopBarcodeScanner();deskReset();switchScreen('adminAWBSearch');ap('adminAWBInput').focus();}
+      try{openSearchPanel();}
       catch(e){alert(e.message);}
     };
     function deskTime(value){
@@ -14090,6 +14170,13 @@
         }
       }
       const byNumber=new Map(),out=[],seen=new Set();
+      function append(row,item){
+        Object.defineProperties(row,{
+          created:{value:item.created||row[8].slice(0,10)||row[9].slice(0,10)},
+          words:{value:[row[5],row[2],row[3],item.addresses].join(' ').toLowerCase().replace(/\s+/g,' ')}
+        });
+        out.push(row);
+      }
       for(const doc of imports){
         const order=orders.get(uploadKey(doc))>0?"dmy":"mdy";
         const headers=doc.headers.map(h=>h.toLowerCase().replace(/[^a-z0-9]/g,''));
@@ -14097,7 +14184,10 @@
           const get=(...keys)=>{for(const k of keys){const v=String(row.values[headers.indexOf(k)]??'').trim();if(v)return v;}return '';};
           const receipt=deskDate(get('receivedate','receiveddate','receiveddate2','receivedate2','datereceived','datereceived2','receivedat','receivedon','receivedatetime','receiveddatetime','receivedate3','receiveddate3'),order);
           const created=deskDate(get('createddate2','createddate','datecreated','createdat'),order);
-          return [doc.awb,get('destination3'),get('shipper2'),get('consignee2'),get('po3'),get('description'),get('pcs2'),get('weightkgs2'),receipt||(created?created+' (created)':'')];
+          const item=[doc.awb,get('destination3'),get('shipper2'),get('consignee2'),get('po3'),get('description'),get('pcs2'),get('weightkgs2'),receipt||(created?created+' (created)':'')];
+          const addresses=headers.map((h,i)=>/(shipper|consignee|sender|receiver)/.test(h)&&/(address|addr|street|city|town|postal|province|name)/.test(h)?row.values[i]:'').filter(Boolean);
+          Object.defineProperties(item,{created:{value:created},addresses:{value:addresses.join(' ')}});
+          return item;
         });
         if(items.length)byNumber.set(doc.awb,items);
       }
@@ -14120,15 +14210,16 @@
           const actual=typeof received==='string'?deskDate(received):deskTime(received).slice(0,10);
           if(actual&&(!row[8]||row[8].endsWith(' (created)')))row[8]=actual;
           if(!row[8]&&when)row[8]=when.slice(0,10)+' (scan)';
-          out.push([...row,when,d.scannedBy||'',pos]);
+          append([...row,when,d.scannedBy||'',pos],item);
         }
       }
-      for(const [awb,items] of byNumber)if(!seen.has(awb))for(const item of items)out.push([...item,'','','']);
+      for(const [awb,items] of byNumber)if(!seen.has(awb))for(const item of items)append([...item,'','',''],item);
       return out;
     }
     function deskFilter(rows,f){
       const fields=['awb','dest','shipper','consignee','po','description'].map(k=>String(f[k]||'').trim().toLowerCase());
       fields[0]=archiveAWB(fields[0])||fields[0];
+      const terms=String(f.keyword||'').trim().toLowerCase().split(/\s+/).filter(Boolean);
       return rows.filter(row=>{
         const inRange=value=>{
           const date=value.slice(0,10);
@@ -14136,23 +14227,28 @@
         };
         const receiveMatch=!row[8].endsWith(' (scan)')&&inRange(row[8]);
         const scanMatch=inRange(row[9]);
-        const dateMatch=String(f.dateField)==='8'?receiveMatch:String(f.dateField)==='9'?scanMatch:receiveMatch||scanMatch;
-        return ((!f.from&&!f.to)||dateMatch)&&
-          (!f.kg||deskNum(row[7])===Number(f.kg))&&fields.every((v,i)=>!v||String(row[i]).toLowerCase().includes(v));
+        const dateMatch=f.dateField==='created'?inRange(row.created||''):String(f.dateField)==='8'?receiveMatch:String(f.dateField)==='9'?scanMatch:receiveMatch||scanMatch;
+        return ((!f.from&&!f.to)||dateMatch)&&terms.every(term=>(row.words||'').includes(term))&&
+          (!f.kg||deskNum(row[7])===Number(f.kg))&&fields.every((v,i)=>!v||(i===1?String(row[i]).trim().toLowerCase()===v:String(row[i]).toLowerCase().includes(v)));
       });
     }
     function deskRender(){
-      const n=deskRows.length,start=deskPage*100;
+      const n=deskRows.length,limit=ap('deskLimit').value;
+      const pageSize=limit==='all'?Math.max(1,n):limit==='50'?50:100;
+      const pages=Math.max(1,Math.ceil(n/pageSize));
+      deskPage=Math.max(0,Math.min(deskPage,pages-1));
+      const start=deskPage*pageSize,end=Math.min(n,start+pageSize);
+      ap('deskRange').textContent=n?(start+1)+'–'+end+' of '+n+' rows':'0 rows';
       ap('copyDesk').disabled=!n;ap('copyMessage').textContent='';
       const box=ap('adminAWBResults');
-      ap('deskStatus').textContent=n?new Set(deskRows.map(r=>r[0])).size+' AWB(s) · Rows '+(start+1)+'–'+Math.min(n,start+100)+' of '+n+' · Page '+(deskPage+1)+' of '+Math.ceil(n/100)+' · Click a column to sort. Each scan and matching CSV line appears separately.':'No matching AWBs.';
+      ap('deskStatus').textContent=n?new Set(deskRows.map(r=>r[0])).size+' AWB(s) · Rows '+(start+1)+'–'+end+' of '+n+' · Page '+(deskPage+1)+' of '+pages+' · Click a column to sort. Each scan and matching CSV line appears separately.':'No matching AWBs.';
       if(!n){box.replaceChildren();return;}
-      const head=deskColumns.map((name,i)=>'<th scope="col" aria-sort="'+(i===deskSort?(deskDir===1?'ascending':'descending'):'none')+'"><button data-sort="'+i+'">'+name+(i===deskSort?(deskDir===1?' ↑':' ↓'):' ↕')+'</button></th>').join('');
-      const body=deskRows.slice(start,start+100).map(row=>'<tr>'+row.map((v,i)=>'<td>'+apText(i===8?(v.slice(0,10)||'Unavailable'):v)+'</td>').join('')+'</tr>').join('');
+      const head=deskColumns.map((name,i)=>'<th scope="col" aria-sort="'+(i===deskSort?(deskDir===1?'ascending':'descending'):'none')+'"><button data-sort="'+i+'">'+name+'<span aria-hidden="true">'+(i===deskSort?(deskDir===1?'↑':'↓'):'↕')+'</span></button></th>').join('');
+      const body=deskRows.slice(start,end).map(row=>'<tr>'+row.map((v,i)=>'<td>'+apText(i===8?(v.slice(0,10)||'Unavailable'):v)+'</td>').join('')+'</tr>').join('');
       const left=box.querySelector('.deskGrid')?.scrollLeft||0;
-      box.innerHTML='<div class="deskGrid" tabindex="0"><table aria-label="AWB results"><thead><tr>'+head+'</tr></thead><tbody>'+body+'</tbody></table></div>'+(n>100?'<div class="deskActions"><button data-step="-1" '+(!start?'disabled':'')+'>Previous</button><button data-step="1" '+(start+100>=n?'disabled':'')+'>Next</button></div>':'');
+      box.innerHTML='<div class="deskGrid" tabindex="0"><table aria-label="AWB results"><thead><tr>'+head+'</tr></thead><tbody>'+body+'</tbody></table></div>'+(pages>1?'<div class="deskActions"><button data-step="-1" '+(!start?'disabled':'')+'>Previous</button><button data-step="1" '+(end>=n?'disabled':'')+'>Next</button></div>':'');
       box.firstChild.scrollLeft=left;
-      if(n>100){
+      if(pages>1){
         const controls=box.lastElementChild;
         if(controls)box.prepend(controls.cloneNode(true));
       }
@@ -14167,6 +14263,10 @@
       });
       deskPage=0;deskRender();
     }
+    ap('deskLimit').onchange=()=>{
+      deskPage=0;
+      if(deskRows.length&&ap('adminAWBResults').querySelector('.deskGrid'))deskRender();
+    };
     ap('adminAWBResults').onclick=e=>{
       const btn=e.target.closest('button');if(!btn)return;
       if(btn.dataset.step){deskPage+=Number(btn.dataset.step);deskRender();return;}
@@ -14201,7 +14301,9 @@
         if(request!==deskPending||currentScreenId!=='adminAWBSearch')return null;
         const complete=new Set(flights.filter(f=>f.status==='complete').map(f=>f.id));
         const history=archive.map(r=>r.data).filter(r=>r.kind==='scan'&&complete.has(r.flightId));
-        return deskCache=deskJoin(imports.map(r=>r.data),[...current,...history]);
+        deskCache=deskJoin(imports.map(r=>r.data),[...current,...history]);
+        airportChoices(deskCache);
+        return deskCache;
       }).finally(()=>{if(request===deskPending)deskPending=null;});
       deskPending=request;
       return request;
@@ -14237,7 +14339,10 @@
         }catch(e){if(ticket===deskTicket)apError('deskStatus',e,session);}
       },130);
     }
-    deskForm.oninput=e=>{if(e.target.value.trim())deskShow(e.target);else deskHide();};
+    deskForm.oninput=e=>{
+      updateRange();
+      if(e.target.tagName==='INPUT'&&e.target.value.trim())deskShow(e.target);else deskHide();
+    };
     function deskDismissOutside(e){
       if(deskInput&&e.target!==deskInput&&!deskList.contains(e.target))deskHide();
     }
@@ -14245,12 +14350,13 @@
     window.addEventListener('focusin',deskDismissOutside,true);
     window.addEventListener('blur',deskHide);
     deskForm.onchange=e=>{
+      updateRange();
       if(e.target!==deskInput)deskHide();
     };
     deskForm.onfocusout=()=>deskHide();
     deskForm.onkeydown=e=>{
       if(e.key==='Escape'){deskHide();return;}
-      if(!Object.hasOwn(deskSuggestFields,e.target.name))return;
+      if(e.target.tagName!=='INPUT'||!Object.hasOwn(deskSuggestFields,e.target.name))return;
       if(deskList.hidden){if(e.key==='ArrowDown'){e.preventDefault();deskShow(e.target);}return;}
       if(e.key==='Enter'&&deskIndex>=0){e.preventDefault();deskList.children[deskIndex].click();return;}
       if(!['ArrowDown','ArrowUp'].includes(e.key))return;
@@ -14266,22 +14372,28 @@
     async function deskSearch(refresh=false){
       deskHide();
       let session;
-      const ticket=++deskTicket;
+      const ticket=++deskTicket,attempt=++searchAttempt;
       try{
         session=adminPlusSession();
-        ap('copyDesk').disabled=true;ap('copyMessage').textContent='';ap('adminAWBResults').replaceChildren();
+        ap('copyDesk').disabled=true;ap('copyMessage').textContent='';ap('adminAWBResults').replaceChildren();ap('deskRange').textContent='';
         const f=Object.fromEntries(new FormData(deskForm));
         if(f.from&&f.to&&f.from>f.to)throw Error('Start date must be on or before the end date.');
         if(refresh){deskCache=null;deskPending=null;}
         ap('deskStatus').textContent='Loading '+session.station+' AWB records…';
         const rows=await deskLoad(session);
-        if(!rows||ticket!==deskTicket)return;
+        if(!rows||ticket!==deskTicket||attempt!==searchAttempt)return;
         deskRows=deskFilter(rows,f);deskOrder();
       }catch(e){if(ticket===deskTicket)apError('deskStatus',e,session);}
     }
     deskForm.onsubmit=e=>{e.preventDefault();deskSearch();};
     ap('deskRefresh').onclick=()=>{if(deskForm.reportValidity())deskSearch(true);};
-    ap('deskClear').onclick=()=>{deskReset();ap('adminAWBInput').focus();};
+    ap('deskClear').onclick=()=>{
+      ++searchAttempt;deskHide();deskForm.reset();ap('extraSearch').open=false;updateRange();
+      deskPage=0;deskSort=9;deskDir=-1;deskRows=[];
+      ap('copyDesk').disabled=true;ap('copyMessage').textContent='';ap('adminAWBResults').replaceChildren();ap('deskRange').textContent='';
+      ap('deskStatus').textContent='Filters cleared. Search to list all dates.';
+      ap('adminAWBInput').focus();
+    };
 
     // Copy the complete filtered and sorted list as spreadsheet columns.
     function deskClipboard(rows){
