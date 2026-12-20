@@ -2883,7 +2883,7 @@
       <h2>Calm Air Builder</h2>
 
       <div class="version">
-        V.14.8
+        V.14.10
       </div>
 
       <div class="infoBox">
@@ -3157,13 +3157,14 @@
         <label>Weight (kg)<input name="kg" type="number" min="0" step="any" placeholder="Exact weight"></label>
         <label>Description<input name="description" placeholder="Any part of description"></label>
         <label>Destination<input name="dest" role="combobox" aria-expanded="false" aria-controls="deskOptions" aria-autocomplete="list"></label>
-        <label>Filter dates by<select name="dateField"><option value="8">Receive date</option><option value="9">Scanned date</option></select></label>
+        <label>Filter dates by<select name="dateField"><option value="either">Receive or scanned date</option><option value="8">Receive date</option><option value="9">Scanned date</option></select></label>
         <label>From<input type="date" name="from"></label>
         <label>Through<input type="date" name="to"></label>
+        <label>CSV date order<select name="dateOrder"><option value="auto">Auto detect</option><option value="dmy">Day / Month / Year</option><option value="mdy">Month / Day / Year</option></select></label>
         <div class="deskActions"><button type="submit">Search</button><button type="button" id="deskClear">Clear</button><button type="button" id="deskRefresh">Refresh data</button></div>
       </form>
       <div id="deskOptions" role="listbox" aria-label="Matching values" hidden></div>
-      <div class="adminPlusNote">Combine filters or leave them blank to list all AWBs. For one day, enter the same date twice. Receive date falls back to CSV creation date. Scan times are Winnipeg local time.</div>
+      <div class="adminPlusNote">Auto uses month first for ambiguous dates when the upload gives no other clues. Combine filters or leave them blank to list all AWBs. For one day, enter the same date twice. Dates match either field by default. In Receive date, “created” marks a CSV creation date and “scan” marks a scan date used when neither is available. Scan times are Winnipeg local time.</div>
       <div id="deskStatus" role="status"></div>
       <div id="adminAWBResults"></div>
       <button class="backButton" onclick="backFromAdminPlus()">← Back</button>
@@ -4401,7 +4402,7 @@
        VERSION
        ========================================================= */
 
-    const CODE_VERSION = "14.8";
+    const CODE_VERSION = "14.10";
 
     /* =========================================================
        ZEBRA / ANDROID FULLSCREEN
@@ -13818,9 +13819,9 @@
     const deskCompare=new Intl.Collator('en-CA',{numeric:true,sensitivity:'base'});
     const deskClock=new Intl.DateTimeFormat('en-CA',{timeZone:ARCHIVE_TIMEZONE,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
     const deskForm=ap('awbDesk');
-    let deskTicket=0,deskCache=null,deskRows=[],deskPage=0,deskSort=9,deskDir=-1;
+    let deskSource=null,deskTicket=0,deskCache=null,deskRows=[],deskPage=0,deskSort=9,deskDir=-1;
     function deskReset(){
-      ++deskTicket;deskHide();deskPending=null;deskCache=null;deskRows=[];deskPage=0;deskSort=9;deskDir=-1;
+      ++deskTicket;deskHide();deskPending=null;deskSource=null;deskCache=null;deskRows=[];deskPage=0;deskSort=9;deskDir=-1;
       deskForm.reset();ap('adminAWBResults').replaceChildren();ap('deskStatus').textContent='';
     }
     window.openAdminAWBSearch=()=>{
@@ -13833,27 +13834,55 @@
       const p=Object.fromEntries(deskClock.formatToParts(d).map(x=>[x.type,x.value]));
       return p.year+'-'+p.month+'-'+p.day+' '+p.hour+':'+p.minute+':'+p.second;
     }
-    function deskDate(v){
-      const s=String(v??'').trim();
-      if(!s)return '';
-      if(/T.*(Z|[+-]\d\d:?\d\d)$/i.test(s))return deskTime(s).slice(0,10)||s;
-      const m=s.match(/^(\d{1,4})[.\/-](\d{1,2})[.\/-](\d{1,4})(?:\s|T|$)/);
-      if(!m)return s;
-      let [,y,mo,d]=m;
-      if(y.length!==4){[y,d]=[d,y];if(+d<=12)[mo,d]=[d,mo];}
-      return y.padStart(4,'20')+'-'+mo.padStart(2,'0')+'-'+d.padStart(2,'0');
+    function deskDate(v,order='mdy'){
+      const s=String(v??'').trim().replace(/^'/,'');
+      if(!s||/^(?:n\/?a|null|undefined|0+|0000-00-00|-+)$/i.test(s))return '';
+      if(/^\d{5}(?:\.\d+)?$/.test(s))return new Date((Math.floor(Number(s))-25569)*86400000).toISOString().slice(0,10);
+      const iso=(y,m,d)=>{
+        y=+y<100?2000+Number(y):Number(y);
+        const date=new Date(Date.UTC(y,+m-1,+d));
+        return date.getUTCFullYear()===y&&date.getUTCMonth()===+m-1&&date.getUTCDate()===+d?date.toISOString().slice(0,10):'';
+      };
+      if(/^\d{8}$/.test(s))return iso(s.slice(0,4),s.slice(4,6),s.slice(6));
+      const match=s.match(/^(\d{1,4})[.\/-](\d{1,2})[.\/-](\d{1,4})(?=\D|$)/);
+      if(match){
+        const [,a,b,c]=match;
+        if(a.length===4)return iso(a,b,c);
+        return +a>12||(+b<=12&&order==='dmy')?iso(c,b,a):iso(c,a,b);
+      }
+      const named=s.match(/^(\d{1,2})[\s-]+([a-z]{3,9})[\s-]+(\d{2,4})\b/i);
+      if(named){
+        const month='jan feb mar apr may jun jul aug sep oct nov dec'.split(' ').indexOf(named[2].slice(0,3).toLowerCase())+1;
+        return iso(named[3],month,named[1]);
+      }
+      return '';
     }
     function deskNum(v){
       const n=String(v??'').trim().replace(/,(?=\d{3}(?:\D|$))/g,'').replace(/\s*kg[s]?$/i,'');
       return n!==''&&Number.isFinite(Number(n))?Number(n):null;
     }
-    function deskJoin(imports,scans){
+    function deskJoin(imports,scans,mode='auto'){
+      const orders=new Map();
+      const uploadKey=d=>JSON.stringify([d.sourceFile,d.uploadedAt?.seconds??d.uploadedAt,d.uploadedBy]);
+      if(mode==='auto')for(const doc of imports){
+        const key=uploadKey(doc);
+        const idx=doc.headers.findIndex(h=>h.toLowerCase().replace(/[^a-z0-9]/g,'')==='createddate2');
+        for(const line of doc.rows){
+          const match=String(line.values[idx]??'').trim().match(/^(\d{1,2})[.\/-](\d{1,2})[.\/-]\d{2,4}\b/);
+          if(!match)continue;
+          const vote=+match[1]>12?1:+match[2]>12?-1:0;
+          orders.set(key,(orders.get(key)||0)+vote);
+        }
+      }
       const byNumber=new Map(),out=[],seen=new Set();
       for(const doc of imports){
+        const order=mode==="auto"?(orders.get(uploadKey(doc))>0?"dmy":"mdy"):mode;
         const headers=doc.headers.map(h=>h.toLowerCase().replace(/[^a-z0-9]/g,''));
         const items=doc.rows.map(row=>{
           const get=(...keys)=>{for(const k of keys){const v=String(row.values[headers.indexOf(k)]??'').trim();if(v)return v;}return '';};
-          return [doc.awb,get('destination3'),get('shipper2'),get('consignee2'),get('po3'),get('description'),get('pcs2'),get('weightkgs2'),deskDate(get('receivedate','receiveddate','receiveddate2','receivedate2','datereceived','receivedat','createddate2'))];
+          const receipt=deskDate(get('receivedate','receiveddate','receiveddate2','receivedate2','datereceived','datereceived2','receivedat','receivedon','receivedatetime','receiveddatetime','receivedate3','receiveddate3'),order);
+          const created=deskDate(get('createddate2','createddate','datecreated','createdat'),order);
+          return [doc.awb,get('destination3'),get('shipper2'),get('consignee2'),get('po3'),get('description'),get('pcs2'),get('weightkgs2'),receipt||(created?created+' (created)':'')];
         });
         if(items.length)byNumber.set(doc.awb,items);
       }
@@ -13872,7 +13901,10 @@
           row[5] ||= d.description||'';
           if(d.pieces!=null&&d.pieces!=='')row[6]=d.pieces;
           if(d.weightKg!=null&&d.weightKg!=='')row[7]=d.weightKg;
-          row[8] ||= deskTime(d.receivedAt).slice(0,10);
+          const received=d.receivedAt??d.receivedDate??d.receiveDate;
+          const actual=typeof received==='string'?deskDate(received):deskTime(received).slice(0,10);
+          if(actual&&(!row[8]||row[8].endsWith(' (created)')))row[8]=actual;
+          if(!row[8]&&when)row[8]=when.slice(0,10)+' (scan)';
           out.push([...row,when,d.scannedBy||'',pos]);
         }
       }
@@ -13883,21 +13915,31 @@
       const fields=['awb','dest','shipper','consignee','po','description'].map(k=>String(f[k]||'').trim().toLowerCase());
       fields[0]=archiveAWB(fields[0])||fields[0];
       return rows.filter(row=>{
-        const date=row[f.dateField].slice(0,10);
-        return (!f.from||date>=f.from)&&(!f.to||date&&date<=f.to)&&
+        const inRange=value=>{
+          const date=value.slice(0,10);
+          return /^\d{4}-\d{2}-\d{2}$/.test(date)&&(!f.from||date>=f.from)&&(!f.to||date<=f.to);
+        };
+        const receiveMatch=!row[8].endsWith(' (scan)')&&inRange(row[8]);
+        const scanMatch=inRange(row[9]);
+        const dateMatch=String(f.dateField)==='8'?receiveMatch:String(f.dateField)==='9'?scanMatch:receiveMatch||scanMatch;
+        return ((!f.from&&!f.to)||dateMatch)&&
           (!f.kg||deskNum(row[7])===Number(f.kg))&&fields.every((v,i)=>!v||String(row[i]).toLowerCase().includes(v));
       });
     }
     function deskRender(){
       const n=deskRows.length,start=deskPage*100;
       const box=ap('adminAWBResults');
-      ap('deskStatus').textContent=n?new Set(deskRows.map(r=>r[0])).size+' AWB(s) · Rows '+(start+1)+'–'+Math.min(n,start+100)+' of '+n+' · Click a column to sort. Each scan and matching CSV line appears separately.':'No matching AWBs.';
+      ap('deskStatus').textContent=n?new Set(deskRows.map(r=>r[0])).size+' AWB(s) · Rows '+(start+1)+'–'+Math.min(n,start+100)+' of '+n+' · Page '+(deskPage+1)+' of '+Math.ceil(n/100)+' · Click a column to sort. Each scan and matching CSV line appears separately.':'No matching AWBs.';
       if(!n){box.replaceChildren();return;}
       const head=deskColumns.map((name,i)=>'<th scope="col" aria-sort="'+(i===deskSort?(deskDir===1?'ascending':'descending'):'none')+'"><button data-sort="'+i+'">'+name+(i===deskSort?(deskDir===1?' ↑':' ↓'):' ↕')+'</button></th>').join('');
-      const body=deskRows.slice(start,start+100).map(row=>'<tr>'+row.map(v=>'<td>'+apText(v)+'</td>').join('')+'</tr>').join('');
+      const body=deskRows.slice(start,start+100).map(row=>'<tr>'+row.map((v,i)=>'<td>'+apText(i===8&&!v?'Unavailable':v)+'</td>').join('')+'</tr>').join('');
       const left=box.querySelector('.deskGrid')?.scrollLeft||0;
       box.innerHTML='<div class="deskGrid" tabindex="0"><table aria-label="AWB results"><thead><tr>'+head+'</tr></thead><tbody>'+body+'</tbody></table></div>'+(n>100?'<div class="deskActions"><button data-step="-1" '+(!start?'disabled':'')+'>Previous</button><button data-step="1" '+(start+100>=n?'disabled':'')+'>Next</button></div>':'');
       box.firstChild.scrollLeft=left;
+      if(n>100){
+        const controls=box.lastElementChild;
+        if(controls)box.prepend(controls.cloneNode(true));
+      }
     }
     function deskOrder(){
       const i=deskSort;
@@ -13915,10 +13957,10 @@
       const i=Number(btn.dataset.sort);deskDir=i===deskSort?-deskDir:1;deskSort=i;deskOrder();
     };
     const deskSuggestFields={awb:0,dest:1,shipper:2,consignee:3};
-    let deskPending=null,deskTimer,deskInput=null,deskIndex=-1;
+    let deskSuggestionId=0,deskPending=null,deskTimer,deskInput=null,deskIndex=-1;
     const deskList=ap('deskOptions');
     function deskHide(){
-      clearTimeout(deskTimer);
+      ++deskSuggestionId;clearTimeout(deskTimer);
       if(deskInput){
         deskInput.setAttribute('aria-expanded','false');
         deskInput.removeAttribute('aria-activedescendant');
@@ -13943,7 +13985,8 @@
         if(request!==deskPending||currentScreenId!=='adminAWBSearch')return null;
         const complete=new Set(flights.filter(f=>f.status==='complete').map(f=>f.id));
         const history=archive.map(r=>r.data).filter(r=>r.kind==='scan'&&complete.has(r.flightId));
-        return deskCache=deskJoin(imports.map(r=>r.data),[...current,...history]);
+        deskSource=[imports.map(r=>r.data),[...current,...history]];
+        return deskCache=deskJoin(...deskSource,deskForm.elements.dateOrder.value);
       }).finally(()=>{if(request===deskPending)deskPending=null;});
       deskPending=request;
       return request;
@@ -13952,7 +13995,7 @@
       deskHide();
       if(!Object.hasOwn(deskSuggestFields,input.name))return;
       deskInput=input;
-      const ticket=deskTicket;
+      const ticket=deskTicket,requestId=deskSuggestionId;
       deskTimer=setTimeout(async()=>{
         let session;
         try{
@@ -13961,7 +14004,7 @@
           const rows=await deskLoad(session);
           if(!rows||ticket!==deskTicket)return;
           if(ap('deskStatus').textContent.endsWith(' suggestions…'))ap('deskStatus').textContent='';
-          if(input!==deskInput||document.activeElement!==input)return;
+          if(requestId!==deskSuggestionId||input!==deskInput||document.activeElement!==input)return;
           const choices=deskChoices(rows,Object.fromEntries(new FormData(deskForm)),input.name);
           if(!choices.length)return;
           const rect=input.getBoundingClientRect();
@@ -13979,8 +14022,20 @@
         }catch(e){if(ticket===deskTicket)apError('deskStatus',e,session);}
       },130);
     }
-    deskForm.oninput=e=>deskShow(e.target);
-    deskForm.onclick=e=>{if(e.target.tagName==='INPUT'&&deskList.hidden)deskShow(e.target);};
+    deskForm.oninput=e=>{if(e.target.value.trim())deskShow(e.target);else deskHide();};
+    function deskDismissOutside(e){
+      if(deskInput&&e.target!==deskInput&&!deskList.contains(e.target))deskHide();
+    }
+    window.addEventListener('pointerdown',deskDismissOutside,true);
+    window.addEventListener('focusin',deskDismissOutside,true);
+    window.addEventListener('blur',deskHide);
+    deskForm.onchange=e=>{
+      if(e.target!==deskInput)deskHide();
+      if(e.target.name==='dateOrder'&&deskSource){
+        deskCache=deskJoin(...deskSource,e.target.value);
+        deskSearch();
+      }
+    };
     deskForm.onfocusout=()=>deskHide();
     deskForm.onkeydown=e=>{
       if(e.key==='Escape'){deskHide();return;}
@@ -14006,7 +14061,7 @@
         ap('adminAWBResults').replaceChildren();
         const f=Object.fromEntries(new FormData(deskForm));
         if(f.from&&f.to&&f.from>f.to)throw Error('Start date must be on or before the end date.');
-        if(refresh){deskCache=null;deskPending=null;}
+        if(refresh){deskSource=null;deskCache=null;deskPending=null;}
         ap('deskStatus').textContent='Loading '+session.station+' AWB records…';
         const rows=await deskLoad(session);
         if(!rows||ticket!==deskTicket)return;
