@@ -2875,7 +2875,7 @@
     #menuCaption{font-size:21px;font-weight:bold;margin:3px 0 9px}
     #linkForm input,#linkForm button{box-sizing:border-box;width:100%;font-size:17px;margin:12px 0}
     #linkForm input{text-align:left;text-transform:none}
-    #downloadPanel[hidden],#keyBox[hidden]{display:none!important}
+    #downloadPanel [hidden],#downloadPanel[hidden],#keyBox[hidden]{display:none!important}
     #downloadPanel{margin:9vh auto;padding:24px;line-height:1.6}
     #saveRelease:not([hidden]){display:inline-block;background:#102d50;color:white!important;padding:12px 24px;text-decoration:none;border-radius:8px}
     #linkForm input[type=file]{font-size:15px;padding:10px;background:#edf2f7!important;color:#102d50!important}
@@ -2892,7 +2892,7 @@
       <h2>Calm Air Builder</h2><p id="releaseStatus" role="status">Connecting…</p>
       <a id="saveRelease" hidden download="CalmAirBuilder.zip">Download ZIP</a>
       <button id="retryRelease" hidden>Retry</button>
-      <p>Open CalmAirBuilder.zip in Files, extract the APK and tap it to install.</p>
+      <p id="extractHelp" hidden>Open CalmAirBuilder.zip in Files, extract the APK and tap it to install.</p>
     </section>
     <div class="container">
 
@@ -2905,7 +2905,7 @@
       <h2>Calm Air Builder</h2>
 
       <div class="version">
-        V.14.14
+        V.14.15
       </div>
 
       <div class="infoBox">
@@ -4436,26 +4436,93 @@
     </div>
 
 
-    <script>
-    if(new URLSearchParams(location.search).get('builderDownload')==='1'){
-      document.querySelector('.container').style.setProperty('display','none','important');
-      document.getElementById('downloadPanel').hidden=false;
-      setTimeout(()=>{const n=document.getElementById('releaseStatus');if(n.textContent==='Connecting…')n.textContent='Still connecting. Check your internet connection or open this page in Chrome.';},15000);
-    }else{
-      const sheetScript=document.createElement('script');
-      sheetScript.src='https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js';
-      document.head.append(sheetScript);
+    <script>(function(){
+ if(!/[?&]builderDownload=1(?:&|$)/.test(location.search))return;
+ var el=function(id){return document.getElementById(id);};
+ document.querySelector('.container').style.setProperty('display','none','important');
+ el('downloadPanel').hidden=false;
+ document.title='Calm Air Builder | ZIP download';
+ el('releaseStatus').textContent='Starting secure download…';
+ window.setTimeout(function(){
+   if(el('releaseStatus').textContent==='Starting secure download…'){
+     el('releaseStatus').textContent='This browser cannot start the downloader. Open this address in updated Chrome.';
+     el('retryRelease').hidden=false;el('retryRelease').onclick=function(){location.reload();};
+   }
+ },5000);
+})();
+</script>
+    <script>(function(){
+ if(!/[?&]builderDownload=1(?:&|$)/.test(location.search))return;
+ const el=id=>document.getElementById(id),status=el('releaseStatus'),retry=el('retryRelease'),link=el('saveRelease');
+     const chunkSize=768*1024,slotCount=6,zipLimit=chunkSize*slotCount;
+    const curve={name:'ECDSA',namedCurve:'P-256'},sigAlg={name:'ECDSA',hash:'SHA-256'};
+    function un64(s){return Uint8Array.from(atob(s),c=>c.charCodeAt(0));}
+    function as64(a){return btoa(String.fromCharCode(...new Uint8Array(a)));}
+    async function verifier(releasePublic){return crypto.subtle.importKey('spki',un64(releasePublic),curve,false,['verify']);}
+    function releaseText(m){return new TextEncoder().encode(JSON.stringify(['CalmAirBuilder-ZIP-1',m.size,m.digest,m.published]));}
+    async function validManifest(m){
+      if(!m||typeof m.publicKey!=='string'||m.publicKey.length>180||!Number.isSafeInteger(m.size)||m.size<22||m.size>zipLimit||typeof m.digest!=='string'||m.digest.length!==44||
+        !Number.isSafeInteger(m.published)||typeof m.signature!=='string'||m.signature.length!==88||
+        !await crypto.subtle.verify(sigAlg,await verifier(m.publicKey),un64(m.signature),releaseText(m)))
+        throw Error('Release signature invalid. Ask Admin+ to publish the original package again.');
+      return m;
     }
-    </script>
+    async function packageHash(bytes){return as64(await crypto.subtle.digest('SHA-256',bytes));}
 
-
-    <script type="module">
+ const base='https://firestore.googleapis.com/v1/projects/firstairbuilder/databases/(default)/documents/appPackages/';
+ async function read(id){
+   const ctrl=new AbortController();
+   const timer=setTimeout(()=>ctrl.abort(),30000);
+   try{
+     const r=await fetch(base+id,{signal:ctrl.signal,cache:'no-store',credentials:'omit',redirect:'error'});
+     if(r.status===403||r.status===401)throw Error('Firestore denied download access. Check the appPackages read rules.');
+     if(r.status===404)throw Error(id==='builderZipManifest'?'No package published yet. Upload it in Admin+.':'A package part is missing. Retry or republish the APK.');
+     if(r.status===429)throw Error('Firestore quota reached. Please try later.');
+     if(!r.ok)throw Error('Firestore returned HTTP '+r.status+'. Tap Retry.');
+     const json=await r.json();
+     if(!json.fields)throw Error('Unexpected response from Firestore.');
+     return json.fields;
+   }catch(e){
+     if(e.name==='AbortError')throw Error('Timed out contacting Firestore. Check the network and retry.');
+     if(e instanceof TypeError)throw Error('Cannot reach firestore.googleapis.com. Open in Chrome or try another network.');
+     throw e;
+   }finally{clearTimeout(timer);}
+ }
+ async function run(){
+   retry.hidden=true;link.hidden=true;status.textContent='Checking published package…';
+   try{
+     if(!window.crypto||!window.crypto.subtle||!window.TextEncoder||!window.AbortController||!window.fetch)
+       throw Error('Open the HTTPS download address in an updated Chrome browser.');
+     const f=await read('builderZipManifest');
+     status.textContent='Verifying publisher signature…';
+     const m=await validManifest({publicKey:f.publicKey.stringValue,signature:f.signature.stringValue,digest:f.digest.stringValue,size:Number(f.size.integerValue),published:Number(f.published.integerValue)});
+     const bytes=new Uint8Array(m.size),count=Math.ceil(m.size/chunkSize);
+     for(let i=0;i<count;i++){
+       status.textContent='Downloading part '+(i+1)+' of '+count+'…';
+       const d=await read('builderZipPart'+i);
+       const chunk=un64(d.content.bytesValue);
+       if(d.digest.stringValue!==m.digest||chunk.length!==Math.min(chunkSize,m.size-i*chunkSize))throw Error('Release changed or is incomplete. Tap Retry.');
+       bytes.set(chunk,i*chunkSize);
+     }
+     status.textContent='Checking ZIP integrity…';
+     if(await packageHash(bytes)!==m.digest)throw Error('File integrity check failed. Tap Retry.');
+     link.href=URL.createObjectURL(new Blob([bytes],{type:'application/zip'}));link.hidden=false;
+     status.textContent='ZIP verified. If the download does not start, tap Download ZIP.';
+     el('extractHelp').hidden=false;
+     link.click();
+   }catch(e){status.textContent=e.message||'Download failed. Tap Retry.';retry.hidden=false;}
+ }
+ retry.onclick=run;
+ run();
+})();
+</script>
+    <script type="text/plain" id="builderMain">
 
     /* =========================================================
        VERSION
        ========================================================= */
 
-    const CODE_VERSION = "14.14";
+    const CODE_VERSION = "14.15";
 
     /* =========================================================
        ZEBRA / ANDROID FULLSCREEN
@@ -15561,23 +15628,6 @@ return require('./index');})();
       await batch.commit();
       return m;
     }
-    async function fetchPackage(report){
-      const manifest=await getDocFromServer(releaseRef);
-      if(!manifest.exists())throw Error('No download is available yet.');
-      const m=await validManifest(manifest.data());
-      const bytes=new Uint8Array(m.size);
-      let done=0;
-      await Promise.all(Array.from({length:Math.ceil(m.size/chunkSize)},async(_,i)=>{
-        const data=(await getDocFromServer(partRef(i))).data();
-        const chunk=data?.content?.toUint8Array();
-        if(!chunk||data.digest!==m.digest||chunk.length!==Math.min(chunkSize,m.size-i*chunkSize))
-          throw Error('Release changed or is incomplete. Please retry.');
-        bytes.set(chunk,i*chunkSize);done+=chunk.length;report(done,m.size);
-      }));
-      if(await packageHash(bytes)!==m.digest)throw Error('Download damaged or changed. No file was saved.');
-      return bytes;
-    }
-    const downloadMode=new URLSearchParams(location.search).get('builderDownload')==='1';
     function downloadAddress(){
       const url=new URL(location.href);
       if(url.protocol!=='https:')throw Error('Host this app over HTTPS to share its QR code.');
@@ -15654,19 +15704,6 @@ return require('./index');})();
       }
       finally{publishing=false;button.disabled=false;}
     };
-    async function showDownload(){
-      const panel=ap('downloadPanel'),status=ap('releaseStatus'),link=ap('saveRelease'),retry=ap('retryRelease');
-      document.querySelector('.container').hidden=true;
-      document.querySelector('.container').style.setProperty('display','none','important');
-      panel.hidden=false;document.title='Calm Air Builder | Download';
-      link.hidden=true;retry.hidden=true;status.textContent='Verifying release…';
-      try{
-        const bytes=await fetchPackage((n,size)=>{status.textContent='Receiving package · '+Math.round(n/size*100)+'%';});
-        link.href=URL.createObjectURL(new Blob([bytes],{type:'application/zip'}));
-        link.hidden=false;status.textContent='Verified. If the download does not start, tap the button below.';
-        link.click();
-      }catch(e){status.textContent=e.message||'Cannot download. Check your connection.';retry.hidden=false;retry.onclick=showDownload;}
-    }
     // Create one durable job atomically with each successful close.
     const leftoverDay=86400000;
     let stopCleanup=null,cleanupTimer,cleanupEpoch=0;
@@ -16653,9 +16690,21 @@ return require('./index');})();
 
 
     /* Restore the logged-in user after an accidental page reload. */
-    if(downloadMode)showDownload();else restoreLoginSession();
+    updateUniversalScreenNavigation();
+    restoreLoginSession();
 
     </script>
 
+    <script>
+    if(!/[?&]builderDownload=1(?:&|$)/.test(location.search)){
+      const sheetScript=document.createElement('script');
+      sheetScript.src='https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js';
+      document.head.appendChild(sheetScript);
+      const main=document.createElement('script');
+      main.type='module';main.async=false;
+      main.textContent=document.getElementById('builderMain').textContent;
+      document.body.appendChild(main);
+    }
+    </script>
     </body>
     </html>
