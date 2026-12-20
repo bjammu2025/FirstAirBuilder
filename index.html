@@ -2837,6 +2837,28 @@
     .adminPlusContent .archiveFacts{font-size:1rem;line-height:1.5;text-align:left;display:grid;grid-template-columns:minmax(100px,1fr) minmax(0,1.4fr);gap:5px 12px;}
     .adminPlusContent .archiveFacts dt{font-weight:700;}
     .adminPlusContent .archiveFacts dd{margin:0;white-space:pre-wrap;}
+    #adminAWBSearch{max-width:none!important;width:100%!important;min-width:0;text-align:left}
+    #adminAWBSearch h3{margin:6px 0 14px;font-size:24px}
+    #awbDesk{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;background:#eef2f6;border:1px solid #9caabb;padding:16px;border-radius:12px}
+    #awbDesk label{display:block;width:100%;margin:0;font-size:14px;color:#18334e!important}
+    #awbDesk input,#awbDesk select,#adminAWBSearch form button,#adminAWBResults button{box-sizing:border-box!important;font:inherit!important;font-size:15px!important;min-height:0!important;height:38px!important;margin:4px 0 0!important;padding:6px 10px!important;border-radius:6px!important}
+    #awbDesk input,#awbDesk select{display:block;width:100%!important;text-align:left!important;background:white!important;border:1px solid #8396ab!important;color:#10263f!important;text-transform:none!important}
+    #adminAWBSearch .deskActions{display:flex;align-items:center;gap:10px;grid-column:1/-1;flex-wrap:wrap}
+    #adminAWBSearch form button,#adminAWBResults button{width:auto!important;min-width:0!important;background:#102d50!important;color:white!important;cursor:pointer}
+    #adminAWBSearch #deskClear,#adminAWBSearch #deskRefresh{background:white!important;color:#102d50!important;border:1px solid #8296ad!important}
+    #deskStatus{font-size:15px;font-weight:bold;margin:14px 0}
+    #adminAWBResults .deskGrid{overflow:auto;max-height:58vh;background:white;border-radius:8px}
+    #adminAWBResults table{border-collapse:separate;border-spacing:0;table-layout:auto;width:100%;font-size:14px}
+    #adminAWBResults td,#adminAWBResults th{font:14px Arial,sans-serif!important;text-align:left!important;padding:9px!important;border:0!important;border-bottom:1px solid #d2dce7!important;white-space:nowrap;color:#10263f!important;background:white!important}
+    #adminAWBResults tr:nth-child(even) td{background:#edf3f9!important}
+    #adminAWBResults tr:hover td{background:#d9ebff!important}
+    #adminAWBResults tr>:first-child{position:sticky;left:0;z-index:1;font-weight:bold!important}
+    #adminAWBResults th{position:sticky;top:0;z-index:2;background:#102d50!important;padding:0!important}
+    #adminAWBResults th:first-child{z-index:3}
+    #adminAWBResults th button{border:0!important;white-space:nowrap;margin:0!important;font-size:14px!important}
+    #adminAWBResults th button:hover{background:#295689!important}
+    #adminAWBResults button:disabled{opacity:.45}
+    @media(max-width:950px){#awbDesk{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
     </head>
 
@@ -2856,7 +2878,7 @@
       <h2>Calm Air Builder</h2>
 
       <div class="version">
-        V.14.6
+        V.14.7
       </div>
 
       <div class="infoBox">
@@ -3122,11 +3144,22 @@
     </div>
     <div id="adminAWBSearch" class="screen adminPlusScreen">
       <h3>Search AWB</h3>
-      <div class="adminPlusNote">Scan with Zebra or enter the AWB number.</div>
-      <input id="adminAWBInput" type="text" inputmode="none" autocomplete="off" placeholder="8-digit AWB / barcode">
-      <button onclick="searchAdminAWB()">SEARCH AWB</button>
-      <button class="manualButton" onclick="enableAdminAWBManual()">MANUAL INPUT</button>
-      <div id="adminAWBResults" class="adminPlusContent" role="status"></div>
+      <form id="awbDesk" autocomplete="off">
+        <label>Air waybill<input id="adminAWBInput" name="awb" placeholder="Full or partial number"></label>
+        <label>Shipper<input name="shipper"></label>
+        <label>Consignee<input name="consignee"></label>
+        <label>PO<input name="po"></label>
+        <label>Weight (kg)<input name="kg" type="number" min="0" step="any" placeholder="Exact weight"></label>
+        <label>Origin<input name="origin"></label>
+        <label>Destination<input name="dest"></label>
+        <label>Filter dates by<select name="dateField"><option value="9">Receive date</option><option value="10">Scanned date</option></select></label>
+        <label>From<input type="date" name="from"></label>
+        <label>Through<input type="date" name="to"></label>
+        <div class="deskActions"><button type="submit">Search</button><button type="button" id="deskClear">Clear</button><button type="button" id="deskRefresh">Refresh data</button></div>
+      </form>
+      <div class="adminPlusNote">Combine filters or leave them blank to list all AWBs. For one day, enter the same date twice. Receive date falls back to CSV creation date. Scan times are Winnipeg local time.</div>
+      <div id="deskStatus" role="status"></div>
+      <div id="adminAWBResults"></div>
       <button class="backButton" onclick="backFromAdminPlus()">← Back</button>
     </div>
     <div id="adminAWBImport" class="screen adminPlusScreen">
@@ -4362,7 +4395,7 @@
        VERSION
        ========================================================= */
 
-    const CODE_VERSION = "14.6";
+    const CODE_VERSION = "14.7";
 
     /* =========================================================
        ZEBRA / ANDROID FULLSCREEN
@@ -4761,6 +4794,7 @@
             el.classList.remove("visible")
         );
 
+      if(currentScreenId==="adminAWBSearch" && id!==currentScreenId)deskReset();
       target.classList.add("visible");
       currentScreenId = id;
       updateUniversalScreenNavigation();
@@ -13773,77 +13807,135 @@
       finally{button.disabled=false;}
     };
 
-    /* AWB search across current station, all completed archives and latest uploaded data. */
-    window.openAdminAWBSearch = () => {
-      try{
-        requireAdminPlus();stopBarcodeScanner();ap("adminAWBInput").value="";ap("adminAWBInput").inputMode="none";ap("adminAWBResults").innerHTML="";
-        switchScreen("adminAWBSearch");ap("adminAWBInput").focus();
-      }catch(error){alert(error.message);}
+    // Desktop AWB search. Cache only the current screen's station snapshot.
+    const deskColumns=['Air waybill','Origin','Destination','Shipper','Consignee','PO','Description','Pieces','Weight (kg)','Receive date','Scanned date','Scanned by','Position ID'];
+    const deskCompare=new Intl.Collator('en-CA',{numeric:true,sensitivity:'base'});
+    const deskClock=new Intl.DateTimeFormat('en-CA',{timeZone:ARCHIVE_TIMEZONE,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
+    const deskForm=ap('awbDesk');
+    let deskTicket=0,deskCache=null,deskRows=[],deskPage=0,deskSort=10,deskDir=-1;
+    function deskReset(){
+      ++deskTicket;deskCache=null;deskRows=[];deskPage=0;deskSort=10;deskDir=-1;
+      deskForm.reset();ap('adminAWBResults').replaceChildren();ap('deskStatus').textContent='';
+    }
+    window.openAdminAWBSearch=()=>{
+      try{requireAdminPlus();stopBarcodeScanner();deskReset();switchScreen('adminAWBSearch');ap('adminAWBInput').focus();}
+      catch(e){alert(e.message);}
     };
-    window.enableAdminAWBManual = () => {if(!adminPlusUnlocked)return;ap("adminAWBInput").inputMode="numeric";ap("adminAWBInput").blur();ap("adminAWBInput").focus();};
-    function apULDMap(records){return new Map(records.filter(r=>r.kind==="uld").map(r=>[apULDId(r),r.data]));}
-    function apActiveRecords(active){
-      return [
-        ...active.ulds.map(r=>({kind:"uld",originalId:r.id,data:r.data})),
-        ...active.scans.map(r=>({kind:"scan",originalId:r.id,data:r.data}))
-      ];
+    function deskTime(value){
+      const d=asArchiveDate(value);
+      if(!d)return '';
+      const p=Object.fromEntries(deskClock.formatToParts(d).map(x=>[x.type,x.value]));
+      return p.year+'-'+p.month+'-'+p.day+' '+p.hour+':'+p.minute+':'+p.second;
     }
-    function apImportDetails(d){
-      if(!d) return "<p>No uploaded AWB information.</p>";
-      return '<div class="archiveCard">'+apFacts([["Source file",d.sourceFile],["Uploaded by",d.uploadedBy],["Uploaded at",archiveDateText(d.uploadedAt)]])+
-        (d.rows||[]).map((r,i)=>'<div class="infoTitle">Record '+(i+1)+'</div>'+apFacts((d.headers||[]).map((h,j)=>[h,r.values?.[j]??""]))).join("")+'</div>';
+    function deskDate(v){
+      const s=String(v??'').trim();
+      if(!s)return '';
+      if(/T.*(Z|[+-]\d\d:?\d\d)$/i.test(s))return deskTime(s).slice(0,10)||s;
+      const m=s.match(/^(\d{1,4})[.\/-](\d{1,2})[.\/-](\d{1,4})(?:\s|T|$)/);
+      if(!m)return s;
+      let [,y,mo,d]=m;
+      if(y.length!==4){[y,d]=[d,y];if(+d<=12)[mo,d]=[d,mo];}
+      return y.padStart(4,'20')+'-'+mo.padStart(2,'0')+'-'+d.padStart(2,'0');
     }
-    function apScanDetails(record,flight,uld){
-      return '<div class="archiveCard">'+apFacts([["Flight closed",flight?archiveDateText(flight.closedAt):"Current flight / inventory"],["Station",record.data.station],["ULD",apScanULD(record)],["Status",apStatus(record)],["Scanned at",archiveDateText(record.data.scannedAt)],["Scanned by",record.data.scannedBy],["Offloaded at",archiveDateText(record.data.offloadedAt)],["Offloaded by",record.data.offloadedBy],["SKID",record.data.skid?"Yes":"No"],["AWB Weight (kg)",record.data.weightKg],["Pieces",record.data.pieces],["ULD Status",uld?.status],["ULD Location",uld?.uldLocation],["ULD cargo type",uld?apCargo(uld):""],["ULD weight (kg)",uld?.weightKg],["ULD weight (lbs)",uld?.weightLbs],["POs",uld?apPOs(uld):""],["ULD closed by",uld?.closedBy]])+
-        '<details><summary>All scan fields</summary>'+apFacts(apAllFields(record.data))+'</details></div>';
+    function deskNum(v){
+      const n=String(v??'').trim().replace(/,(?=\d{3}(?:\D|$))/g,'').replace(/\s*kg[s]?$/i,'');
+      return n!==''&&Number.isFinite(Number(n))?Number(n):null;
     }
-    window.searchAdminAWB = async () => {
+    function deskJoin(imports,scans){
+      const byNumber=new Map(),out=[],seen=new Set();
+      for(const doc of imports){
+        const headers=doc.headers.map(h=>h.toLowerCase().replace(/[^a-z0-9]/g,''));
+        const items=doc.rows.map(row=>{
+          const get=(...keys)=>{for(const k of keys){const v=String(row.values[headers.indexOf(k)]??'').trim();if(v)return v;}return '';};
+          const origin=get('origin','origin3','origin2','origin1','originairport','originstation','orig','from')||get('formnumber2').match(/^518-([a-z]{3})-/i)?.[1]||'';
+          return [doc.awb,origin,get('destination3'),get('shipper2'),get('consignee2'),get('po3'),get('description'),get('pcs2'),get('weightkgs2'),deskDate(get('receivedate','receiveddate','receiveddate2','receivedate2','datereceived','receivedat','createddate2'))];
+        });
+        if(items.length)byNumber.set(doc.awb,items);
+      }
+      for(const r of scans){
+        const d=r.data,awb=r.awb||archiveAWB(d.code)||String(d.code||'');
+        if(!awb)continue;
+        seen.add(awb);
+        const when=deskTime(d.scannedAt),status=apStatus(r);
+        let pos=apScanULD(r);
+        if(status==='OFFLOADED')pos=(pos+' (offloaded)').trim();
+        if(status==='LEFTOVER')pos='Leftover';
+        for(const item of byNumber.get(awb)||[[awb,'','','','','','','','','']]){
+          const row=item.slice();
+          row[1] ||= d.origin||String(d.code).match(/^518-([a-z]{3})-/i)?.[1]||'';
+          row[2] ||= d.destination||'';
+          row[5] ||= d.po||'';
+          row[6] ||= d.description||'';
+          if(d.pieces!=null&&d.pieces!=='')row[7]=d.pieces;
+          if(d.weightKg!=null&&d.weightKg!=='')row[8]=d.weightKg;
+          row[9] ||= deskTime(d.receivedAt).slice(0,10);
+          out.push([...row,when,d.scannedBy||'',pos]);
+        }
+      }
+      for(const [awb,items] of byNumber)if(!seen.has(awb))for(const item of items)out.push([...item,'','','']);
+      return out;
+    }
+    function deskFilter(rows,f){
+      const fields=['awb','origin','dest','shipper','consignee','po'].map(k=>String(f[k]||'').trim().toLowerCase());
+      fields[0]=archiveAWB(fields[0])||fields[0];
+      return rows.filter(row=>{
+        const date=row[f.dateField].slice(0,10);
+        return (!f.from||date>=f.from)&&(!f.to||date&&date<=f.to)&&
+          (!f.kg||deskNum(row[8])===Number(f.kg))&&fields.every((v,i)=>!v||String(row[i]).toLowerCase().includes(v));
+      });
+    }
+    function deskRender(){
+      const n=deskRows.length,start=deskPage*100;
+      const box=ap('adminAWBResults');
+      ap('deskStatus').textContent=n?new Set(deskRows.map(r=>r[0])).size+' AWB(s) · Rows '+(start+1)+'–'+Math.min(n,start+100)+' of '+n+' · Click a column to sort. Each scan and matching CSV line appears separately.':'No matching AWBs.';
+      if(!n){box.replaceChildren();return;}
+      const head=deskColumns.map((name,i)=>'<th scope="col" aria-sort="'+(i===deskSort?(deskDir===1?'ascending':'descending'):'none')+'"><button data-sort="'+i+'">'+name+(i===deskSort?(deskDir===1?' ↑':' ↓'):' ↕')+'</button></th>').join('');
+      const body=deskRows.slice(start,start+100).map(row=>'<tr>'+row.map(v=>'<td>'+apText(v)+'</td>').join('')+'</tr>').join('');
+      const left=box.querySelector('.deskGrid')?.scrollLeft||0;
+      box.innerHTML='<div class="deskGrid" tabindex="0"><table aria-label="AWB results"><thead><tr>'+head+'</tr></thead><tbody>'+body+'</tbody></table></div>'+(n>100?'<div class="deskActions"><button data-step="-1" '+(!start?'disabled':'')+'>Previous</button><button data-step="1" '+(start+100>=n?'disabled':'')+'>Next</button></div>':'');
+      box.firstChild.scrollLeft=left;
+    }
+    function deskOrder(){
+      const i=deskSort;
+      deskRows.sort((x,y)=>{
+        const a=x[i],b=y[i];
+        if(a===''||b==='')return Number(a==='')-Number(b==='');
+        if((i===7||i===8)&&deskNum(a)!=null&&deskNum(b)!=null)return deskDir*(deskNum(a)-deskNum(b));
+        return deskDir*deskCompare.compare(a,b);
+      });
+      deskPage=0;deskRender();
+    }
+    ap('adminAWBResults').onclick=e=>{
+      const btn=e.target.closest('button');if(!btn)return;
+      if(btn.dataset.step){deskPage+=Number(btn.dataset.step);deskRender();return;}
+      const i=Number(btn.dataset.sort);deskDir=i===deskSort?-deskDir:1;deskSort=i;deskOrder();
+    };
+    async function deskSearch(refresh=false){
       let session;
-      clearTimeout(adminAWBScanTimer);
+      const ticket=++deskTicket;
       try{
         session=adminPlusSession();
-        const awb=archiveAWB(ap("adminAWBInput").value);
-        if(!awb) throw new Error("Enter or scan a valid 8-digit AWB.");
-        ap("adminAWBInput").value=awb;
-        ap("adminAWBResults").innerText="Searching "+session.station+"...";
-        const [manifestList,archiveMatches,activeMatches,activeULDs,importDoc]=await Promise.all([
-          getArchiveManifests(session.station),
-          getDocsFromServer(stationArchiveQuery(ARCHIVE_RECORDS,session.station,where("awb","==",awb))),
-          getDocsFromServer(stationArchiveQuery("scans",session.station,where("code","==",awb))),
-          getDocsFromServer(stationArchiveQuery("ulds",session.station)),
-          getDocFromServer(doc(db,IMPORTED_AWBS,session.station+"_"+awb))
-        ]);
-        const flights=new Map(manifestList.filter(f=>f.status==="complete").map(f=>[f.id,f]));
-        const matches=snapshotRows(archiveMatches).map(r=>r.data).filter(r=>r.kind==="scan"&&flights.has(r.flightId));
-        const grouped=new Map();
-        for(const record of matches){
-          if(!grouped.has(record.flightId)) grouped.set(record.flightId,[]);
-          grouped.get(record.flightId).push(record);
+        const f=Object.fromEntries(new FormData(deskForm));
+        ap('adminAWBResults').replaceChildren();
+        if(f.from&&f.to&&f.from>f.to)throw Error('Start date must be on or before the end date.');
+        const key=archiveAWB(f.awb)||'';
+        if(refresh)deskCache=null;
+        if(!deskCache||(deskCache.key&&deskCache.key!==key)){
+          ap('deskStatus').textContent='Loading '+session.station+' AWB records…';
+          const read=async(name,field)=>snapshotRows(await getDocsFromServer(stationArchiveQuery(name,session.station,...(key?[where(field,'==',key)]:[]))));
+          const [flights,archive,current,imports]=await Promise.all([getArchiveManifests(session.station),read(ARCHIVE_RECORDS,'awb'),read('scans','code'),read(IMPORTED_AWBS,'awb')]);
+          checkAdminPlus(session);
+          if(ticket!==deskTicket||currentScreenId!=='adminAWBSearch')return;
+          const complete=new Set(flights.filter(f=>f.status==='complete').map(f=>f.id));
+          const history=archive.map(r=>r.data).filter(r=>r.kind==='scan'&&complete.has(r.flightId));
+          deskCache={key,rows:deskJoin(imports.map(r=>r.data),[...current,...history])};
         }
-        const archiveMaps=new Map();
-        await Promise.all([...grouped.keys()].map(async id=>archiveMaps.set(id,apULDMap(await getArchiveRecords(session.station,id)))));
-        checkAdminPlus(session);
-        if(archiveAWB(ap("adminAWBInput").value)!==awb || currentScreenId!=="adminAWBSearch") return;
-        const uldMap=apULDMap(snapshotRows(activeULDs).map(r=>({kind:"uld",originalId:r.id,data:r.data})));
-        const active=snapshotRows(activeMatches).map(r=>({kind:"scan",originalId:r.id,data:r.data}));
-        let html='<div class="infoTitle">AWB '+apText(awb)+'</div><div class="infoTitle">Scan History ('+(active.length+matches.length)+')</div>';
-        active.forEach(r=>html+=apScanDetails(r,null,uldMap.get(apScanULD(r))));
-        for(const f of manifestList){
-          for(const r of grouped.get(f.id)||[]) html+=apScanDetails(r,f,archiveMaps.get(f.id).get(apScanULD(r)));
-        }
-        if(!active.length&&!matches.length) html+="<p>No scan history found.</p>";
-        html+='<div class="infoTitle">Uploaded AWB Data</div>'+apImportDetails(importDoc.exists()&&importDoc.data().station===session.station?importDoc.data():null);
-        ap("adminAWBResults").innerHTML=html;
-      }catch(error){apError("adminAWBResults",error,session);}
-    };
-    ap("adminAWBInput").addEventListener("keydown",e=>{
-      if((e.key==="Enter"||e.key==="Tab")&&currentScreenId==="adminAWBSearch"&&adminPlusUnlocked){e.preventDefault();searchAdminAWB();}
-    });
-    let adminAWBScanTimer=null;
-    ap("adminAWBInput").addEventListener("input",()=>{
-      clearTimeout(adminAWBScanTimer);
-      if(/^A\d{8}$/i.test(ap("adminAWBInput").value.trim())) adminAWBScanTimer=setTimeout(()=>{if(currentScreenId==="adminAWBSearch"&&adminPlusUnlocked) searchAdminAWB();},120);
-    });
+        deskRows=deskFilter(deskCache.rows,f);deskOrder();
+      }catch(e){if(ticket===deskTicket)apError('deskStatus',e,session);}
+    }
+    deskForm.onsubmit=e=>{e.preventDefault();deskSearch();};
+    ap('deskRefresh').onclick=()=>{if(deskForm.reportValidity())deskSearch(true);};
+    ap('deskClear').onclick=()=>{deskReset();ap('adminAWBInput').focus();};
 
     // Keep the template's original compressed parts, including VBA and controls.
     function charterZip(prefix,index,count,sheets){
