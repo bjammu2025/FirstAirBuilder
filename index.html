@@ -2875,6 +2875,11 @@
     #menuCaption{font-size:21px;font-weight:bold;margin:3px 0 9px}
     #linkForm input,#linkForm button{box-sizing:border-box;width:100%;font-size:17px;margin:12px 0}
     #linkForm input{text-align:left;text-transform:none}
+    #downloadPanel[hidden],#keyBox[hidden]{display:none!important}
+    #downloadPanel{margin:9vh auto;padding:24px;line-height:1.6}
+    #saveRelease:not([hidden]){display:inline-block;background:#102d50;color:white!important;padding:12px 24px;text-decoration:none;border-radius:8px}
+    #linkForm input[type=file]{font-size:15px;padding:10px;background:#edf2f7!important;color:#102d50!important}
+
     </style>
     </head>
 
@@ -2883,6 +2888,12 @@
     <!-- 12.88: Allocate decides AWB popup from the selected ULD pool. -->
 
 
+    <section id="downloadPanel" class="appCodePanel" hidden>
+      <h2>Calm Air Builder</h2><p id="releaseStatus" role="status">Connecting…</p>
+      <a id="saveRelease" hidden download="CalmAirBuilder.zip">Download ZIP</a>
+      <button id="retryRelease" hidden>Retry</button>
+      <p>Open CalmAirBuilder.zip in Files, extract the APK and tap it to install.</p>
+    </section>
     <div class="container">
 
     <!-- =========================================================
@@ -2894,7 +2905,7 @@
       <h2>Calm Air Builder</h2>
 
       <div class="version">
-        V.14.12
+        V.14.14
       </div>
 
       <div class="infoBox">
@@ -3123,12 +3134,12 @@
         <button onclick="openAdminAWBSearch()">SEARCH AWB</button>
         <button onclick="openAdminAWBImport()">UPLOAD AWB DATA (CSV)</button>
         <button onclick="openAdminCombinedExport()">EXPORT COMBINED DATA</button>
-        <button onclick="openAppLink()">APP DOWNLOAD LINK</button>
+        <button onclick="openAppLink()">UPLOAD APK</button>
       </div>
       <div class="appCodePanel">
         <canvas id="menuCode" hidden aria-label="App download QR code"></canvas>
         <div id="menuCaption" hidden>Scan to Download App</div>
-        <div id="menuAddress" role="status">Loading app link…</div>
+        <div id="menuAddress" role="status">Checking for an app download…</div>
       </div>
 
       <button
@@ -3145,13 +3156,18 @@
 
     <!-- ADMIN+ screens: read-only flight history, AWB lookup, import, export -->
     <div id="appLinkSettings" class="screen adminPlusScreen">
-      <h3>App download link</h3>
+      <h3>Upload APK</h3>
       <form id="linkForm" class="appCodePanel">
-        <label for="linkInput">Download URL for all stations</label>
-        <input id="linkInput" type="url" required autocomplete="off" placeholder="https://…" spellcheck="false">
-        <canvas id="previewCode" hidden aria-label="QR preview"></canvas>
-        <div id="linkNote" role="status"></div>
-        <button id="linkSave" type="submit" disabled>SAVE LINK</button>
+        <p id="apkCurrent" role="status"></p>
+        <label for="linkInput">Choose a trusted, signed APK or a ZIP containing only that APK</label>
+        <input id="linkInput" type="file" accept=".apk,.zip" required>
+        <div id="keyBox"><label for="keyInput">Private uploader key from Firebase setup</label>
+        <input id="keyInput" type="file" accept=".key,.txt">
+        <small>The signing key stays in this browser. A separate upload token is sent to a protected Firestore document.</small></div>
+        <p>Maximum packaged size 4.5 MiB. The same QR code serves both stations.</p>
+        <button id="linkSave" type="submit">UPLOAD APK</button>
+        <p id="linkNote" role="status"></p>
+        <canvas id="previewCode" hidden aria-label="Download QR preview"></canvas>
       </form>
       <button class="backButton" onclick="backFromAdminPlus()">← Back</button>
     </div>
@@ -4420,7 +4436,17 @@
     </div>
 
 
-    <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+    <script>
+    if(new URLSearchParams(location.search).get('builderDownload')==='1'){
+      document.querySelector('.container').style.setProperty('display','none','important');
+      document.getElementById('downloadPanel').hidden=false;
+      setTimeout(()=>{const n=document.getElementById('releaseStatus');if(n.textContent==='Connecting…')n.textContent='Still connecting. Check your internet connection or open this page in Chrome.';},15000);
+    }else{
+      const sheetScript=document.createElement('script');
+      sheetScript.src='https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js';
+      document.head.append(sheetScript);
+    }
+    </script>
 
 
     <script type="module">
@@ -4429,7 +4455,7 @@
        VERSION
        ========================================================= */
 
-    const CODE_VERSION = "14.12";
+    const CODE_VERSION = "14.14";
 
     /* =========================================================
        ZEBRA / ANDROID FULLSCREEN
@@ -4517,6 +4543,7 @@
 
     import {
 
+      Bytes,
       getFirestore,
       collection,
       addDoc,
@@ -13344,6 +13371,8 @@
     let adminPlusGeneration = 0;
 
     function resetAdminPlus(){
+      releaseSigner=null;
+      document.getElementById('linkForm').reset();
       adminPlusUnlocked = false;
       adminPlusGeneration++;
       archiveHistory = [];
@@ -15422,61 +15451,222 @@ return require('./index');})();
       grid.forEach((row,y)=>row.forEach((dark,x)=>{if(dark)ctx.fillRect((x+4)*scale,(y+4)*scale,scale,scale);}));
       canvas.hidden=false;
     }
-    const appLinkRef=doc(db,'flights','appDownloadLink');
-    let stopAppLink=null,shownAppLink='';
+    // One atomic release across stations. Fixed slots bound storage usage.
+    const proofRef=doc(db,'appPublishGuard','current');
+    const chunkSize=768*1024,slotCount=6,zipLimit=chunkSize*slotCount;
+    const partRef=i=>doc(db,'appPackages','builderZipPart'+i);
+    const releaseRef=doc(db,'appPackages','builderZipManifest');
+    const curve={name:'ECDSA',namedCurve:'P-256'},sigAlg={name:'ECDSA',hash:'SHA-256'};
+    function un64(s){return Uint8Array.from(atob(s),c=>c.charCodeAt(0));}
+    function as64(a){return btoa(String.fromCharCode(...new Uint8Array(a)));}
+    async function verifier(releasePublic){return crypto.subtle.importKey('spki',un64(releasePublic),curve,false,['verify']);}
+    function releaseText(m){return new TextEncoder().encode(JSON.stringify(['CalmAirBuilder-ZIP-1',m.size,m.digest,m.published]));}
+    async function validManifest(m){
+      if(!m||typeof m.publicKey!=='string'||m.publicKey.length>180||!Number.isSafeInteger(m.size)||m.size<22||m.size>zipLimit||typeof m.digest!=='string'||m.digest.length!==44||
+        !Number.isSafeInteger(m.published)||typeof m.signature!=='string'||m.signature.length!==88||
+        !await crypto.subtle.verify(sigAlg,await verifier(m.publicKey),un64(m.signature),releaseText(m)))
+        throw Error('Release signature invalid. Ask Admin+ to publish the original package again.');
+      return m;
+    }
+    async function packageHash(bytes){return as64(await crypto.subtle.digest('SHA-256',bytes));}
+    function releaseLabel(m){return 'CalmAirBuilder.zip · '+(m.size/1048576).toFixed(2)+' MiB · '+new Date(m.published).toLocaleDateString('en-CA');}
+    function splitPackage(bytes){
+      if(!bytes.length||bytes.length>zipLimit)throw Error('Package must fit in 4.5 MiB.');
+      const parts=[];
+      for(let n=0;n<bytes.length;n+=chunkSize)parts.push(bytes.slice(n,n+chunkSize));
+      return parts;
+    }
+    function storedZip(bytes){
+      // Standard ZIP store mode keeps the original APK and its Android signature intact.
+      const name=new TextEncoder().encode('CalmAirBuilder.apk');
+      const u16=v=>[v&255,v>>>8&255],u32=v=>[...u16(v),...u16(v>>>16)];
+      let crc=-1;
+      const table=Uint32Array.from({length:256},(_,n)=>{
+        for(let i=0;i<8;i++)n=n&1?(n>>>1)^0xedb88320:n>>>1;
+        return n;
+      });
+      for(const b of bytes)crc=(crc>>>8)^table[(crc^b)&255];
+      const fields=[20,0,0,0,0,0,0,0,33,0,...u32(~crc),...u32(bytes.length),...u32(bytes.length),...u16(name.length),0,0];
+      const local=new Uint8Array([80,75,3,4,...fields,...name]);
+      const central=new Uint8Array([80,75,1,2,20,0,...fields,...Array(14).fill(0),...name]);
+      const end=new Uint8Array([80,75,5,6,0,0,0,0,1,0,1,0,...u32(central.length),...u32(local.length+bytes.length),0,0]);
+      const zip=new Uint8Array(local.length+bytes.length+central.length+end.length);
+      let p=0;for(const part of [local,bytes,central,end]){zip.set(part,p);p+=part.length;}
+      return zip;
+    }
+    function packageEntries(bytes){
+      const v=new DataView(bytes.buffer,bytes.byteOffset,bytes.length);
+      const invalid=()=>{throw Error('Invalid or incomplete ZIP/APK. Choose the original APK.');};
+      if(bytes.length<22||v.getUint32(0,true)!==0x04034b50)invalid();
+      let i=bytes.length-22;
+      while(i>=Math.max(0,bytes.length-65557)&&(v.getUint32(i,true)!==0x06054b50||i+22+v.getUint16(i+20,true)!==bytes.length))i--;
+      if(i<Math.max(0,bytes.length-65557))invalid();
+      let p=v.getUint32(i+16,true);
+      if(p+v.getUint32(i+12,true)!==i)invalid();
+      const entries=[];
+      while(p<i){
+        if(p+46>i||v.getUint32(p,true)!==0x02014b50)invalid();
+        const n=v.getUint16(p+28,true),offset=v.getUint32(p+42,true);
+        if(offset+30>i||v.getUint32(offset,true)!==0x04034b50||v.getUint16(p+8,true)&1)invalid();
+        const name=new TextDecoder().decode(bytes.subarray(p+46,p+46+n));
+        const start=offset+30+v.getUint16(offset+26,true)+v.getUint16(offset+28,true);
+        const end=start+v.getUint32(p+20,true);
+        if(end>i||new TextDecoder().decode(bytes.subarray(offset+30,offset+30+v.getUint16(offset+26,true)))!==name)invalid();
+        entries.push({name,start,end,method:v.getUint16(p+10,true),size:v.getUint32(p+24,true)});
+        p+=46+n+v.getUint16(p+30,true)+v.getUint16(p+32,true);
+      }
+      if(p!==i||entries.length!==v.getUint16(i+10,true))invalid();
+      return entries;
+    }
+    async function makePackage(file){
+      if(!file||!file.size||file.size>zipLimit)throw Error('Select an APK or ZIP up to 4.5 MiB.');
+      let apk=new Uint8Array(await file.arrayBuffer());
+      const entries=packageEntries(apk);
+      if(/\.zip$/i.test(file.name)){
+        const entry=entries[0];
+        if(entries.length!==1||!/^([^\\/\x00]+)\.apk$/i.test(entry.name)||entry.size>zipLimit||![0,8].includes(entry.method))
+          throw Error('Select a ZIP containing just one APK at the top level, or select the APK directly.');
+        apk=apk.slice(entry.start,entry.end);
+        if(entry.method===8){
+          if(!window.DecompressionStream)throw Error('Select the APK directly in this browser.');
+          const reader=new Blob([apk]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();
+          apk=new Uint8Array(entry.size);let n=0;
+          for(;;){
+            const {value,done}=await reader.read();if(done)break;
+            if(n+value.length>entry.size){await reader.cancel();throw Error('Invalid ZIP length.');}
+            apk.set(value,n);n+=value.length;
+          }
+          if(n!==entry.size)throw Error('Incomplete ZIP file.');
+        }
+      }else if(!/\.apk$/i.test(file.name))throw Error('Choose an APK or ZIP.');
+      if(!packageEntries(apk).some(e=>e.name==='AndroidManifest.xml'))throw Error('AndroidManifest.xml missing. Choose the original APK.');
+      const bytes=storedZip(apk);
+      if(bytes.length>zipLimit)throw Error('Packaged APK exceeds 4.5 MiB.');
+      return bytes;
+    }
+    async function publishPackage(bytes,key,session){
+      const parts=splitPackage(bytes);
+      const m={publicKey:key.pub,published:Date.now(),size:bytes.length,digest:await packageHash(bytes)};
+      m.signature=as64(await crypto.subtle.sign(sigAlg,key.privateKey,releaseText(m)));
+      await validManifest(m);
+      checkAdminPlus(session);
+      if(currentScreenId!=='appLinkSettings')throw Error('Upload cancelled.');
+      const batch=writeBatch(db);
+      for(let i=0;i<slotCount;i++){
+        if(i<parts.length)batch.set(partRef(i),{digest:m.digest,content:Bytes.fromUint8Array(parts[i])});
+        else batch.delete(partRef(i));
+      }
+      batch.set(proofRef,{at:serverTimestamp(),token:key.token});
+      batch.set(releaseRef,m);
+      await batch.commit();
+      return m;
+    }
+    async function fetchPackage(report){
+      const manifest=await getDocFromServer(releaseRef);
+      if(!manifest.exists())throw Error('No download is available yet.');
+      const m=await validManifest(manifest.data());
+      const bytes=new Uint8Array(m.size);
+      let done=0;
+      await Promise.all(Array.from({length:Math.ceil(m.size/chunkSize)},async(_,i)=>{
+        const data=(await getDocFromServer(partRef(i))).data();
+        const chunk=data?.content?.toUint8Array();
+        if(!chunk||data.digest!==m.digest||chunk.length!==Math.min(chunkSize,m.size-i*chunkSize))
+          throw Error('Release changed or is incomplete. Please retry.');
+        bytes.set(chunk,i*chunkSize);done+=chunk.length;report(done,m.size);
+      }));
+      if(await packageHash(bytes)!==m.digest)throw Error('Download damaged or changed. No file was saved.');
+      return bytes;
+    }
+    const downloadMode=new URLSearchParams(location.search).get('builderDownload')==='1';
+    function downloadAddress(){
+      const url=new URL(location.href);
+      if(url.protocol!=='https:')throw Error('Host this app over HTTPS to share its QR code.');
+      url.hash='';url.search='?builderDownload=1';
+      return url.href;
+    }
+    let stopAppLink=null,releaseSigner=null,publishing=false;
     function watchAppCode(){
       if(stopAppLink)return;
-      const canvas=ap('menuCode'),note=ap('menuAddress');
-      const fail=e=>{canvas.hidden=true;shownAppLink='';ap('menuCaption').hidden=true;note.textContent=e.message;};
-      stopAppLink=onSnapshot(appLinkRef,snap=>{
+      const canvas=ap('menuCode'),caption=ap('menuCaption'),note=ap('menuAddress');
+      let generation=0;
+      function hide(message){canvas.hidden=caption.hidden=true;note.textContent=message;}
+      hide('Checking for an app download…');
+      const unsub=onSnapshot(releaseRef,async snap=>{
+        const id=++generation;
+        if(!snap.exists()){hide('No APK uploaded yet. Use Admin+ → Upload APK.');return;}
         try{
-          const fallback=/^https?:$/.test(location.protocol)?location.origin+location.pathname:'';
-          const raw=snap.exists()?snap.data().url:fallback;
-          if(!raw)throw Error('Set the download link in Admin+ → App download link.');
-          shownAppLink=appAddress(raw);paintAppCode(canvas,shownAppLink);
-          ap('menuCaption').hidden=false;note.textContent=shownAppLink;
-        }catch(e){fail(e);}
-      },fail);
-    }
-    function previewAppLink(){
-      const canvas=ap('previewCode');
-      canvas.hidden=true;ap('linkSave').disabled=true;
-      try{
-        const url=appAddress(ap('linkInput').value);
-        paintAppCode(canvas,url);ap('linkNote').textContent=url;
-        ap('linkSave').disabled=false;
-      }catch(e){ap('linkNote').textContent=e.message;}
+          const m=await validManifest(snap.data());
+          if(id!==generation)return;
+          paintAppCode(canvas,downloadAddress());caption.hidden=false;note.textContent=releaseLabel(m);
+        }catch(e){if(id===generation)hide(e.message);}
+      },e=>{generation++;hide(e.message);});
+      stopAppLink=()=>{generation++;unsub();};
     }
     window.openAppLink=async()=>{
       let session;
       try{
         session=adminPlusSession();switchScreen('appLinkSettings');
-        const input=ap('linkInput');
-        input.disabled=true;input.value='';ap('linkSave').disabled=true;
-        ap('previewCode').hidden=true;ap('linkNote').textContent='Loading link…';
-        const snap=await getDocFromServer(appLinkRef);
-        checkAdminPlus(session);if(currentScreenId!=='appLinkSettings')return;
-        input.value=snap.exists()?snap.data().url||'':shownAppLink;
-        input.disabled=false;previewAppLink();input.focus();
-      }catch(e){apError('linkNote',e,session);}
-    };
-    ap('linkInput').oninput=previewAppLink;
-    ap('linkForm').onsubmit=async e=>{
-      e.preventDefault();
-      let session;
-      try{
-        session=adminPlusSession();
-        const url=appAddress(ap('linkInput').value);
-        appMatrix(url);
-        if(!confirm('Update the app QR code for ALL stations?\n\n'+url))return;
-        ap('linkSave').disabled=ap('linkInput').disabled=true;
-        await setDoc(appLinkRef,{url,updatedAt:serverTimestamp()});
+        if(publishing)return;
+        ap('linkForm').reset();ap('keyBox').hidden=!!releaseSigner;
+        ap('linkSave').disabled=false;ap('previewCode').hidden=true;
+        ap('linkNote').textContent='';ap('apkCurrent').textContent='Checking latest package…';
+        const snap=await getDocFromServer(releaseRef);
+        const m=snap.exists()?await validManifest(snap.data()):null;
         checkAdminPlus(session);
-        if(currentScreenId==='appLinkSettings')ap('linkNote').textContent='Saved for all stations. '+url;
-      }catch(err){apError('linkNote',err,session);}
-      finally{ap('linkSave').disabled=ap('linkInput').disabled=false;}
+        ap('apkCurrent').textContent=m?'Published · '+releaseLabel(m):'No package published yet.';
+      }catch(e){apError('apkCurrent',e,session);}
     };
-
+    ap('linkForm').onsubmit=async e=>{
+      e.preventDefault();if(publishing)return;
+      let session;
+      const status=ap('linkNote'),button=ap('linkSave'),picker=ap('linkInput');
+      try{
+        session=adminPlusSession();publishing=true;button.disabled=true;
+        const url=downloadAddress(),file=picker.files[0];
+        ap('previewCode').hidden=true;
+        status.textContent='Checking package…';
+        const bytes=await makePackage(file);
+        let key=releaseSigner;
+        if(!key){
+          const backup=ap('keyInput').files[0];
+          if(!backup||backup.size>4096)throw Error('Choose your private uploader key from setup.');
+          try{
+            const cfg=JSON.parse(await backup.text());
+            if(cfg.version!==14||un64(cfg.token).length!==32)throw Error();
+            key={privateKey:await crypto.subtle.importKey('pkcs8',un64(cfg.privateKey),curve,false,['sign']),pub:cfg.pub,token:cfg.token};
+            const test=new TextEncoder().encode('CalmAir upload key check');
+            if(!await crypto.subtle.verify(sigAlg,await verifier(key.pub),await crypto.subtle.sign(sigAlg,key.privateKey,test),test))throw Error();
+          }catch{throw Error('This key does not match the app. Choose the original uploader key.');}
+        }
+        checkAdminPlus(session);
+        if(currentScreenId!=='appLinkSettings')return;
+        releaseSigner=key;ap('keyBox').hidden=true;ap('keyInput').value='';
+        if(!confirm('Publish '+file.name+' as CalmAirBuilder.zip for both stations? Anyone with the QR code can download it. This replaces the previous package.')){status.textContent='Upload cancelled.';return;}
+        status.textContent='Publishing '+splitPackage(bytes).length+' parts to Firestore…';
+        const m=await publishPackage(bytes,key,session);
+        checkAdminPlus(session);
+        ap('apkCurrent').textContent='Published · '+releaseLabel(m);
+        status.textContent='Upload complete. The Admin Menu QR code downloads the latest ZIP.';
+        picker.value='';paintAppCode(ap('previewCode'),url);
+      }catch(err){
+        releaseSigner=null;ap('keyBox').hidden=false;
+        apError('linkNote',err.code==='permission-denied'?new Error('Upload blocked. Publish the matching APK rules and use the uploader key created with those rules.'):err,session);
+      }
+      finally{publishing=false;button.disabled=false;}
+    };
+    async function showDownload(){
+      const panel=ap('downloadPanel'),status=ap('releaseStatus'),link=ap('saveRelease'),retry=ap('retryRelease');
+      document.querySelector('.container').hidden=true;
+      document.querySelector('.container').style.setProperty('display','none','important');
+      panel.hidden=false;document.title='Calm Air Builder | Download';
+      link.hidden=true;retry.hidden=true;status.textContent='Verifying release…';
+      try{
+        const bytes=await fetchPackage((n,size)=>{status.textContent='Receiving package · '+Math.round(n/size*100)+'%';});
+        link.href=URL.createObjectURL(new Blob([bytes],{type:'application/zip'}));
+        link.hidden=false;status.textContent='Verified. If the download does not start, tap the button below.';
+        link.click();
+      }catch(e){status.textContent=e.message||'Cannot download. Check your connection.';retry.hidden=false;retry.onclick=showDownload;}
+    }
     // Create one durable job atomically with each successful close.
     const leftoverDay=86400000;
     let stopCleanup=null,cleanupTimer,cleanupEpoch=0;
@@ -16463,7 +16653,7 @@ return require('./index');})();
 
 
     /* Restore the logged-in user after an accidental page reload. */
-    restoreLoginSession();
+    if(downloadMode)showDownload();else restoreLoginSession();
 
     </script>
 
