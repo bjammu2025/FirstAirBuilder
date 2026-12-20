@@ -2890,9 +2890,9 @@
 
     <section id="downloadPanel" class="appCodePanel" hidden>
       <h2>Calm Air Builder</h2><p id="releaseStatus" role="status">Connecting…</p>
-      <a id="saveRelease" hidden download="CalmAirBuilder.zip">Download ZIP</a>
+      <a id="saveRelease" hidden download="CalmAirBuilder.apk">Download APK</a>
       <button id="retryRelease" hidden>Retry</button>
-      <p id="extractHelp" hidden>Open CalmAirBuilder.zip in Files, extract the APK and tap it to install.</p>
+      <p id="extractHelp" hidden>Open CalmAirBuilder.apk in Downloads and follow the Android installation prompts.</p>
     </section>
     <div class="container">
 
@@ -2905,7 +2905,7 @@
       <h2>Calm Air Builder</h2>
 
       <div class="version">
-        V.14.15
+        V.14.16
       </div>
 
       <div class="infoBox">
@@ -4441,7 +4441,7 @@
  var el=function(id){return document.getElementById(id);};
  document.querySelector('.container').style.setProperty('display','none','important');
  el('downloadPanel').hidden=false;
- document.title='Calm Air Builder | ZIP download';
+ document.title='Calm Air Builder | APK download';
  el('releaseStatus').textContent='Starting secure download…';
  window.setTimeout(function(){
    if(el('releaseStatus').textContent==='Starting secure download…'){
@@ -4488,6 +4488,30 @@
      throw e;
    }finally{clearTimeout(timer);}
  }
+    function packageEntries(bytes){
+      const v=new DataView(bytes.buffer,bytes.byteOffset,bytes.length);
+      const invalid=()=>{throw Error('Invalid or incomplete ZIP/APK. Ask Admin+ to republish the APK.');};
+      if(bytes.length<22||v.getUint32(0,true)!==0x04034b50)invalid();
+      let i=bytes.length-22;
+      while(i>=Math.max(0,bytes.length-65557)&&(v.getUint32(i,true)!==0x06054b50||i+22+v.getUint16(i+20,true)!==bytes.length))i--;
+      if(i<Math.max(0,bytes.length-65557))invalid();
+      let p=v.getUint32(i+16,true);
+      if(p+v.getUint32(i+12,true)!==i)invalid();
+      const entries=[];
+      while(p<i){
+        if(p+46>i||v.getUint32(p,true)!==0x02014b50)invalid();
+        const n=v.getUint16(p+28,true),offset=v.getUint32(p+42,true);
+        if(offset+30>i||v.getUint32(offset,true)!==0x04034b50||v.getUint16(p+8,true)&1)invalid();
+        const name=new TextDecoder().decode(bytes.subarray(p+46,p+46+n));
+        const start=offset+30+v.getUint16(offset+26,true)+v.getUint16(offset+28,true);
+        const end=start+v.getUint32(p+20,true);
+        if(end>i||new TextDecoder().decode(bytes.subarray(offset+30,offset+30+v.getUint16(offset+26,true)))!==name)invalid();
+        entries.push({name,start,end,method:v.getUint16(p+10,true),size:v.getUint32(p+24,true)});
+        p+=46+n+v.getUint16(p+30,true)+v.getUint16(p+32,true);
+      }
+      if(p!==i||entries.length!==v.getUint16(i+10,true))invalid();
+      return entries;
+    }
  async function run(){
    retry.hidden=true;link.hidden=true;status.textContent='Checking published package…';
    try{
@@ -4504,10 +4528,16 @@
        if(d.digest.stringValue!==m.digest||chunk.length!==Math.min(chunkSize,m.size-i*chunkSize))throw Error('Release changed or is incomplete. Tap Retry.');
        bytes.set(chunk,i*chunkSize);
      }
-     status.textContent='Checking ZIP integrity…';
+     status.textContent='Checking package integrity…';
      if(await packageHash(bytes)!==m.digest)throw Error('File integrity check failed. Tap Retry.');
-     link.href=URL.createObjectURL(new Blob([bytes],{type:'application/zip'}));link.hidden=false;
-     status.textContent='ZIP verified. If the download does not start, tap Download ZIP.';
+     status.textContent='Extracting Android app…';
+     const entries=packageEntries(bytes),part=entries[0];
+     if(entries.length!==1||part.name!=='CalmAirBuilder.apk'||part.method!==0||part.end-part.start!==part.size)
+       throw Error('Unexpected package format. Ask Admin+ to republish the APK.');
+     const apk=bytes.subarray(part.start,part.end);
+     if(!packageEntries(apk).some(e=>e.name==='AndroidManifest.xml'))throw Error('Android manifest missing. Download stopped.');
+     link.href=URL.createObjectURL(new Blob([apk],{type:'application/vnd.android.package-archive'}));link.hidden=false;
+     status.textContent='Package verified. If the download does not start, tap Download APK.';
      el('extractHelp').hidden=false;
      link.click();
    }catch(e){status.textContent=e.message||'Download failed. Tap Retry.';retry.hidden=false;}
@@ -4522,7 +4552,7 @@
        VERSION
        ========================================================= */
 
-    const CODE_VERSION = "14.15";
+    const CODE_VERSION = "14.16";
 
     /* =========================================================
        ZEBRA / ANDROID FULLSCREEN
@@ -15536,7 +15566,7 @@ return require('./index');})();
       return m;
     }
     async function packageHash(bytes){return as64(await crypto.subtle.digest('SHA-256',bytes));}
-    function releaseLabel(m){return 'CalmAirBuilder.zip · '+(m.size/1048576).toFixed(2)+' MiB · '+new Date(m.published).toLocaleDateString('en-CA');}
+    function releaseLabel(m){return 'CalmAirBuilder.apk · '+(m.size/1048576).toFixed(2)+' MiB · '+new Date(m.published).toLocaleDateString('en-CA');}
     function splitPackage(bytes){
       if(!bytes.length||bytes.length>zipLimit)throw Error('Package must fit in 4.5 MiB.');
       const parts=[];
@@ -15691,12 +15721,12 @@ return require('./index');})();
         checkAdminPlus(session);
         if(currentScreenId!=='appLinkSettings')return;
         releaseSigner=key;ap('keyBox').hidden=true;ap('keyInput').value='';
-        if(!confirm('Publish '+file.name+' as CalmAirBuilder.zip for both stations? Anyone with the QR code can download it. This replaces the previous package.')){status.textContent='Upload cancelled.';return;}
+        if(!confirm('Publish '+file.name+' as CalmAirBuilder.apk for both stations? Anyone with the QR code can download it. This replaces the previous package.')){status.textContent='Upload cancelled.';return;}
         status.textContent='Publishing '+splitPackage(bytes).length+' parts to Firestore…';
         const m=await publishPackage(bytes,key,session);
         checkAdminPlus(session);
         ap('apkCurrent').textContent='Published · '+releaseLabel(m);
-        status.textContent='Upload complete. The Admin Menu QR code downloads the latest ZIP.';
+        status.textContent='Upload complete. The Admin Menu QR code downloads the latest APK.';
         picker.value='';paintAppCode(ap('previewCode'),url);
       }catch(err){
         releaseSigner=null;ap('keyBox').hidden=false;
