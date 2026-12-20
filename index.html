@@ -2859,6 +2859,11 @@
     #adminAWBResults th button:hover{background:#295689!important}
     #adminAWBResults button:disabled{opacity:.45}
     @media(max-width:950px){#awbDesk{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+    #deskOptions{position:fixed;z-index:30000;background:white;color:#102d50;overflow:auto;overscroll-behavior:contain;box-sizing:border-box;border:1px solid #879aaf;border-radius:6px;box-shadow:0 6px 18px #102d5033;text-align:left;font:15px Arial,sans-serif}
+    #deskOptions[hidden]{display:none!important}
+    #deskOptions [role=option]{padding:10px;cursor:pointer;overflow-wrap:anywhere;border-bottom:1px solid #e6edf3}
+    #deskOptions [role=option]:hover,#deskOptions [aria-selected=true]{background:#daebff;color:#102d50}
 </style>
     </head>
 
@@ -2878,7 +2883,7 @@
       <h2>Calm Air Builder</h2>
 
       <div class="version">
-        V.14.7
+        V.14.8
       </div>
 
       <div class="infoBox">
@@ -3145,18 +3150,19 @@
     <div id="adminAWBSearch" class="screen adminPlusScreen">
       <h3>Search AWB</h3>
       <form id="awbDesk" autocomplete="off">
-        <label>Air waybill<input id="adminAWBInput" name="awb" placeholder="Full or partial number"></label>
-        <label>Shipper<input name="shipper"></label>
-        <label>Consignee<input name="consignee"></label>
+        <label>Air waybill<input id="adminAWBInput" name="awb" role="combobox" aria-expanded="false" aria-controls="deskOptions" aria-autocomplete="list" placeholder="Full or partial number"></label>
+        <label>Shipper<input name="shipper" role="combobox" aria-expanded="false" aria-controls="deskOptions" aria-autocomplete="list"></label>
+        <label>Consignee<input name="consignee" role="combobox" aria-expanded="false" aria-controls="deskOptions" aria-autocomplete="list"></label>
         <label>PO<input name="po"></label>
         <label>Weight (kg)<input name="kg" type="number" min="0" step="any" placeholder="Exact weight"></label>
-        <label>Origin<input name="origin"></label>
-        <label>Destination<input name="dest"></label>
-        <label>Filter dates by<select name="dateField"><option value="9">Receive date</option><option value="10">Scanned date</option></select></label>
+        <label>Description<input name="description" placeholder="Any part of description"></label>
+        <label>Destination<input name="dest" role="combobox" aria-expanded="false" aria-controls="deskOptions" aria-autocomplete="list"></label>
+        <label>Filter dates by<select name="dateField"><option value="8">Receive date</option><option value="9">Scanned date</option></select></label>
         <label>From<input type="date" name="from"></label>
         <label>Through<input type="date" name="to"></label>
         <div class="deskActions"><button type="submit">Search</button><button type="button" id="deskClear">Clear</button><button type="button" id="deskRefresh">Refresh data</button></div>
       </form>
+      <div id="deskOptions" role="listbox" aria-label="Matching values" hidden></div>
       <div class="adminPlusNote">Combine filters or leave them blank to list all AWBs. For one day, enter the same date twice. Receive date falls back to CSV creation date. Scan times are Winnipeg local time.</div>
       <div id="deskStatus" role="status"></div>
       <div id="adminAWBResults"></div>
@@ -4395,7 +4401,7 @@
        VERSION
        ========================================================= */
 
-    const CODE_VERSION = "14.7";
+    const CODE_VERSION = "14.8";
 
     /* =========================================================
        ZEBRA / ANDROID FULLSCREEN
@@ -13808,13 +13814,13 @@
     };
 
     // Desktop AWB search. Cache only the current screen's station snapshot.
-    const deskColumns=['Air waybill','Origin','Destination','Shipper','Consignee','PO','Description','Pieces','Weight (kg)','Receive date','Scanned date','Scanned by','Position ID'];
+    const deskColumns=['Air waybill','Destination','Shipper','Consignee','PO','Description','Pieces','Weight (kg)','Receive date','Scanned date','Scanned by','Position ID'];
     const deskCompare=new Intl.Collator('en-CA',{numeric:true,sensitivity:'base'});
     const deskClock=new Intl.DateTimeFormat('en-CA',{timeZone:ARCHIVE_TIMEZONE,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
     const deskForm=ap('awbDesk');
-    let deskTicket=0,deskCache=null,deskRows=[],deskPage=0,deskSort=10,deskDir=-1;
+    let deskTicket=0,deskCache=null,deskRows=[],deskPage=0,deskSort=9,deskDir=-1;
     function deskReset(){
-      ++deskTicket;deskCache=null;deskRows=[];deskPage=0;deskSort=10;deskDir=-1;
+      ++deskTicket;deskHide();deskPending=null;deskCache=null;deskRows=[];deskPage=0;deskSort=9;deskDir=-1;
       deskForm.reset();ap('adminAWBResults').replaceChildren();ap('deskStatus').textContent='';
     }
     window.openAdminAWBSearch=()=>{
@@ -13847,8 +13853,7 @@
         const headers=doc.headers.map(h=>h.toLowerCase().replace(/[^a-z0-9]/g,''));
         const items=doc.rows.map(row=>{
           const get=(...keys)=>{for(const k of keys){const v=String(row.values[headers.indexOf(k)]??'').trim();if(v)return v;}return '';};
-          const origin=get('origin','origin3','origin2','origin1','originairport','originstation','orig','from')||get('formnumber2').match(/^518-([a-z]{3})-/i)?.[1]||'';
-          return [doc.awb,origin,get('destination3'),get('shipper2'),get('consignee2'),get('po3'),get('description'),get('pcs2'),get('weightkgs2'),deskDate(get('receivedate','receiveddate','receiveddate2','receivedate2','datereceived','receivedat','createddate2'))];
+          return [doc.awb,get('destination3'),get('shipper2'),get('consignee2'),get('po3'),get('description'),get('pcs2'),get('weightkgs2'),deskDate(get('receivedate','receiveddate','receiveddate2','receivedate2','datereceived','receivedat','createddate2'))];
         });
         if(items.length)byNumber.set(doc.awb,items);
       }
@@ -13860,15 +13865,14 @@
         let pos=apScanULD(r);
         if(status==='OFFLOADED')pos=(pos+' (offloaded)').trim();
         if(status==='LEFTOVER')pos='Leftover';
-        for(const item of byNumber.get(awb)||[[awb,'','','','','','','','','']]){
+        for(const item of byNumber.get(awb)||[[awb,'','','','','','','','']]){
           const row=item.slice();
-          row[1] ||= d.origin||String(d.code).match(/^518-([a-z]{3})-/i)?.[1]||'';
-          row[2] ||= d.destination||'';
-          row[5] ||= d.po||'';
-          row[6] ||= d.description||'';
-          if(d.pieces!=null&&d.pieces!=='')row[7]=d.pieces;
-          if(d.weightKg!=null&&d.weightKg!=='')row[8]=d.weightKg;
-          row[9] ||= deskTime(d.receivedAt).slice(0,10);
+          row[1] ||= d.destination||'';
+          row[4] ||= d.po||'';
+          row[5] ||= d.description||'';
+          if(d.pieces!=null&&d.pieces!=='')row[6]=d.pieces;
+          if(d.weightKg!=null&&d.weightKg!=='')row[7]=d.weightKg;
+          row[8] ||= deskTime(d.receivedAt).slice(0,10);
           out.push([...row,when,d.scannedBy||'',pos]);
         }
       }
@@ -13876,12 +13880,12 @@
       return out;
     }
     function deskFilter(rows,f){
-      const fields=['awb','origin','dest','shipper','consignee','po'].map(k=>String(f[k]||'').trim().toLowerCase());
+      const fields=['awb','dest','shipper','consignee','po','description'].map(k=>String(f[k]||'').trim().toLowerCase());
       fields[0]=archiveAWB(fields[0])||fields[0];
       return rows.filter(row=>{
         const date=row[f.dateField].slice(0,10);
         return (!f.from||date>=f.from)&&(!f.to||date&&date<=f.to)&&
-          (!f.kg||deskNum(row[8])===Number(f.kg))&&fields.every((v,i)=>!v||String(row[i]).toLowerCase().includes(v));
+          (!f.kg||deskNum(row[7])===Number(f.kg))&&fields.every((v,i)=>!v||String(row[i]).toLowerCase().includes(v));
       });
     }
     function deskRender(){
@@ -13900,7 +13904,7 @@
       deskRows.sort((x,y)=>{
         const a=x[i],b=y[i];
         if(a===''||b==='')return Number(a==='')-Number(b==='');
-        if((i===7||i===8)&&deskNum(a)!=null&&deskNum(b)!=null)return deskDir*(deskNum(a)-deskNum(b));
+        if((i===6||i===7)&&deskNum(a)!=null&&deskNum(b)!=null)return deskDir*(deskNum(a)-deskNum(b));
         return deskDir*deskCompare.compare(a,b);
       });
       deskPage=0;deskRender();
@@ -13910,27 +13914,103 @@
       if(btn.dataset.step){deskPage+=Number(btn.dataset.step);deskRender();return;}
       const i=Number(btn.dataset.sort);deskDir=i===deskSort?-deskDir:1;deskSort=i;deskOrder();
     };
+    const deskSuggestFields={awb:0,dest:1,shipper:2,consignee:3};
+    let deskPending=null,deskTimer,deskInput=null,deskIndex=-1;
+    const deskList=ap('deskOptions');
+    function deskHide(){
+      clearTimeout(deskTimer);
+      if(deskInput){
+        deskInput.setAttribute('aria-expanded','false');
+        deskInput.removeAttribute('aria-activedescendant');
+      }
+      deskList.hidden=true;deskList.replaceChildren();deskInput=null;deskIndex=-1;
+    }
+    function deskChoices(rows,f,name){
+      const unique=new Map(),col=deskSuggestFields[name];
+      for(const row of deskFilter(rows,f)){
+        const v=String(row[col]??'').trim();
+        if(v&&!unique.has(v.toLowerCase()))unique.set(v.toLowerCase(),v);
+      }
+      const prefix=f[name].trim().toLowerCase();
+      return [...unique.values()].sort((a,b)=>Number(b.toLowerCase().startsWith(prefix))-Number(a.toLowerCase().startsWith(prefix))||deskCompare.compare(a,b)).slice(0,60);
+    }
+    function deskLoad(session){
+      if(deskCache)return Promise.resolve(deskCache);
+      if(deskPending)return deskPending;
+      const read=async name=>snapshotRows(await getDocsFromServer(stationArchiveQuery(name,session.station)));
+      const request=Promise.all([getArchiveManifests(session.station),read(ARCHIVE_RECORDS),read('scans'),read(IMPORTED_AWBS)]).then(([flights,archive,current,imports])=>{
+        checkAdminPlus(session);
+        if(request!==deskPending||currentScreenId!=='adminAWBSearch')return null;
+        const complete=new Set(flights.filter(f=>f.status==='complete').map(f=>f.id));
+        const history=archive.map(r=>r.data).filter(r=>r.kind==='scan'&&complete.has(r.flightId));
+        return deskCache=deskJoin(imports.map(r=>r.data),[...current,...history]);
+      }).finally(()=>{if(request===deskPending)deskPending=null;});
+      deskPending=request;
+      return request;
+    }
+    function deskShow(input){
+      deskHide();
+      if(!Object.hasOwn(deskSuggestFields,input.name))return;
+      deskInput=input;
+      const ticket=deskTicket;
+      deskTimer=setTimeout(async()=>{
+        let session;
+        try{
+          session=adminPlusSession();
+          if(!deskCache)ap('deskStatus').textContent='Loading '+session.station+' suggestions…';
+          const rows=await deskLoad(session);
+          if(!rows||ticket!==deskTicket)return;
+          if(ap('deskStatus').textContent.endsWith(' suggestions…'))ap('deskStatus').textContent='';
+          if(input!==deskInput||document.activeElement!==input)return;
+          const choices=deskChoices(rows,Object.fromEntries(new FormData(deskForm)),input.name);
+          if(!choices.length)return;
+          const rect=input.getBoundingClientRect();
+          deskList.style.left=rect.left+'px';deskList.style.top=(rect.bottom+3)+'px';
+          deskList.style.width=rect.width+'px';
+          deskList.style.maxHeight=Math.min(280,Math.max(90,innerHeight-rect.bottom-15))+'px';
+          deskList.replaceChildren(...choices.map((v,i)=>{
+            const option=document.createElement('div');
+            option.id='deskOption'+i;option.setAttribute('role','option');option.textContent=v;
+            option.onmousedown=e=>e.preventDefault();
+            option.onclick=()=>{input.value=v;deskHide();};
+            return option;
+          }));
+          deskList.hidden=false;deskList.scrollTop=0;input.setAttribute('aria-expanded','true');
+        }catch(e){if(ticket===deskTicket)apError('deskStatus',e,session);}
+      },130);
+    }
+    deskForm.oninput=e=>deskShow(e.target);
+    deskForm.onclick=e=>{if(e.target.tagName==='INPUT'&&deskList.hidden)deskShow(e.target);};
+    deskForm.onfocusout=()=>deskHide();
+    deskForm.onkeydown=e=>{
+      if(e.key==='Escape'){deskHide();return;}
+      if(!Object.hasOwn(deskSuggestFields,e.target.name))return;
+      if(deskList.hidden){if(e.key==='ArrowDown'){e.preventDefault();deskShow(e.target);}return;}
+      if(e.key==='Enter'&&deskIndex>=0){e.preventDefault();deskList.children[deskIndex].click();return;}
+      if(!['ArrowDown','ArrowUp'].includes(e.key))return;
+      e.preventDefault();
+      const items=deskList.children;
+      if(deskIndex>=0)items[deskIndex].setAttribute('aria-selected','false');
+      deskIndex=deskIndex<0?(e.key==='ArrowDown'?0:items.length-1):(deskIndex+(e.key==='ArrowDown'?1:-1)+items.length)%items.length;
+      const item=items[deskIndex];item.setAttribute('aria-selected','true');
+      deskInput.setAttribute('aria-activedescendant',item.id);item.scrollIntoView({block:'nearest'});
+    };
+    window.addEventListener('resize',deskHide);
+    window.addEventListener('scroll',deskHide);
     async function deskSearch(refresh=false){
+      deskHide();
       let session;
       const ticket=++deskTicket;
       try{
         session=adminPlusSession();
-        const f=Object.fromEntries(new FormData(deskForm));
         ap('adminAWBResults').replaceChildren();
+        const f=Object.fromEntries(new FormData(deskForm));
         if(f.from&&f.to&&f.from>f.to)throw Error('Start date must be on or before the end date.');
-        const key=archiveAWB(f.awb)||'';
-        if(refresh)deskCache=null;
-        if(!deskCache||(deskCache.key&&deskCache.key!==key)){
-          ap('deskStatus').textContent='Loading '+session.station+' AWB records…';
-          const read=async(name,field)=>snapshotRows(await getDocsFromServer(stationArchiveQuery(name,session.station,...(key?[where(field,'==',key)]:[]))));
-          const [flights,archive,current,imports]=await Promise.all([getArchiveManifests(session.station),read(ARCHIVE_RECORDS,'awb'),read('scans','code'),read(IMPORTED_AWBS,'awb')]);
-          checkAdminPlus(session);
-          if(ticket!==deskTicket||currentScreenId!=='adminAWBSearch')return;
-          const complete=new Set(flights.filter(f=>f.status==='complete').map(f=>f.id));
-          const history=archive.map(r=>r.data).filter(r=>r.kind==='scan'&&complete.has(r.flightId));
-          deskCache={key,rows:deskJoin(imports.map(r=>r.data),[...current,...history])};
-        }
-        deskRows=deskFilter(deskCache.rows,f);deskOrder();
+        if(refresh){deskCache=null;deskPending=null;}
+        ap('deskStatus').textContent='Loading '+session.station+' AWB records…';
+        const rows=await deskLoad(session);
+        if(!rows||ticket!==deskTicket)return;
+        deskRows=deskFilter(rows,f);deskOrder();
       }catch(e){if(ticket===deskTicket)apError('deskStatus',e,session);}
     }
     deskForm.onsubmit=e=>{e.preventDefault();deskSearch();};
