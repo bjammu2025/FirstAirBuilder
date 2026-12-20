@@ -2881,6 +2881,17 @@
     #linkForm input[type=file]{font-size:15px;padding:10px;background:#edf2f7!important;color:#102d50!important}
 
     </style>
+    <style>
+    #adminAWBImport{max-width:860px!important;margin:auto}
+    #adminAWBImport #awbDropZone{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;width:100%;box-sizing:border-box;margin:24px auto 12px;min-height:200px;padding:24px;background:#f7fafc;border:2px dashed #587492;border-radius:14px;text-align:center;font:600 20px Arial;color:#112d4e!important;cursor:pointer}
+    #adminAWBImport #awbDropZone:hover,#adminAWBImport #awbDropZone.over,#adminAWBImport #awbDropZone:focus-within{background:#e0f1ff;border-color:#145994;outline:3px solid #145994;outline-offset:2px}
+    #adminAWBImport #awbDropZone.busy{opacity:.65;cursor:wait}
+    #awbDropZone span{pointer-events:none}
+    #awbDropZone .browseCSV{padding:9px 18px;border-radius:7px;background:#102d50;color:white!important;font-size:16px}
+    #awbDropZone #adminAWBFile{position:absolute!important;inset:0!important;margin:0!important;opacity:0!important;width:100%!important;max-width:none!important;height:100%!important;cursor:pointer}
+    #csvSelection{font-size:16px;overflow-wrap:anywhere;max-width:100%;font-weight:400}
+    #adminAWBUploadButton:disabled{opacity:.5;cursor:default}
+    </style>
     </head>
 
     <body>
@@ -2905,7 +2916,7 @@
       <h2>Calm Air Builder</h2>
 
       <div class="version">
-        V.14.16
+        V.14.17
       </div>
 
       <div class="infoBox">
@@ -3215,8 +3226,13 @@
     <div id="adminAWBImport" class="screen adminPlusScreen">
       <h3>Upload AWB Data</h3>
       <div class="adminPlusNote">CSV must contain DESTINATION3, FORM_NUMBER2, PO3, SHIPPER2, CONSIGNEE2, PCS2, WeightKgs2, Created_Date2, Commodity and Description. New uploads replace existing data for the AWBs included.</div>
-      <input type="file" id="adminAWBFile" accept=".csv,text/csv" aria-label="Select AWB CSV file">
-      <button id="adminAWBUploadButton" onclick="uploadAdminAWB()">UPLOAD CSV</button>
+      <label id="awbDropZone" for="adminAWBFile">
+        <span>Drag and drop a CSV file here</span>
+        <span class="browseCSV">Choose CSV file</span>
+        <span id="csvSelection" aria-live="polite">No file selected</span>
+        <input type="file" id="adminAWBFile" accept=".csv,text/csv" aria-label="Select AWB CSV file">
+      </label>
+      <button id="adminAWBUploadButton" disabled onclick="uploadAdminAWB()">UPLOAD CSV</button>
       <div id="adminUploadStatus" class="adminPlusContent" role="status"></div>
       <button class="backButton" onclick="backFromAdminPlus()">← Back</button>
     </div>
@@ -4552,7 +4568,7 @@
        VERSION
        ========================================================= */
 
-    const CODE_VERSION = "14.16";
+    const CODE_VERSION = "14.17";
 
     /* =========================================================
        ZEBRA / ANDROID FULLSCREEN
@@ -13468,6 +13484,7 @@
     let adminPlusGeneration = 0;
 
     function resetAdminPlus(){
+      setCSV([]);
       releaseSigner=null;
       document.getElementById('linkForm').reset();
       adminPlusUnlocked = false;
@@ -13942,17 +13959,52 @@
       }
       return {headers:canonical,groups,duplicates,rows:output.length};
     }
+    const csvZone=ap('awbDropZone'), csvPicker=ap('adminAWBFile'),csvSubmit=ap('adminAWBUploadButton');
+    let selectedCSV=null;
+    function setCSV(files){
+      selectedCSV=null;
+      csvPicker.value='';
+      csvZone.classList.remove('over');
+      const file=files[0];
+      let message='';
+      if(files.length>1)message='Drop one CSV file at a time.';
+      else if(file&&!/\.csv$/i.test(file.name))message='Choose a file ending in .csv.';
+      else if(file&&!file.size)message='This CSV is empty. Choose a different file.';
+      else if(file)selectedCSV=file;
+      ap('csvSelection').textContent=selectedCSV?file.name+' · '+Math.ceil(file.size/1024)+' KB':'No file selected';
+      ap('adminUploadStatus').innerText=message;
+      csvSubmit.disabled=csvPicker.disabled||!selectedCSV;
+    }
+    csvPicker.onchange=()=>setCSV(Array.from(csvPicker.files));
+    csvZone.ondragover=e=>{
+      e.preventDefault();
+      if(csvPicker.disabled)return;
+      e.dataTransfer.dropEffect='copy';
+      csvZone.classList.add('over');
+    };
+    csvZone.ondragleave=()=>csvZone.classList.remove('over');
+    csvZone.ondrop=e=>{
+      e.preventDefault();e.stopPropagation();
+      csvZone.classList.remove('over');
+      if(!csvPicker.disabled&&currentScreenId==='adminAWBImport'&&adminPlusUnlocked)setCSV(Array.from(e.dataTransfer.files));
+    };
+    for(const type of ['dragover','drop'])window.addEventListener(type,e=>{
+      if(currentScreenId==='adminAWBImport'&&Array.from(e.dataTransfer?.types||[]).includes('Files')){
+        e.preventDefault();
+        if(type==='drop')csvZone.classList.remove('over');
+      }
+    });
     window.openAdminAWBImport = () => {
-      try{requireAdminPlus();ap("adminAWBFile").value="";ap("adminUploadStatus").innerText="";switchScreen("adminAWBImport");}catch(error){alert(error.message);}
+      try{requireAdminPlus();if(!csvPicker.disabled)setCSV([]);switchScreen('adminAWBImport');}catch(error){alert(error.message);}
     };
     window.uploadAdminAWB = async () => {
       let session,committed=0;
       const button=ap("adminAWBUploadButton");
       if(button.disabled) return;
-      button.disabled=true;
+      button.disabled=csvPicker.disabled=true;csvZone.classList.add('busy');
       try{
         session=adminPlusSession();
-        const file=ap("adminAWBFile").files[0];
+        const file=selectedCSV;
         if(!file) throw new Error("Choose a CSV file.");
         const parsed=parseAdminCSV(await file.text());
         checkAdminPlus(session);
@@ -13967,9 +14019,10 @@
           checkAdminPlus(session);
           ap("adminUploadStatus").innerText="Uploaded "+committed+" / "+parsed.groups.size+" AWBs...";
         }
+        setCSV([]);
         ap("adminUploadStatus").innerText="Upload complete: "+committed+" AWBs, "+(parsed.rows-parsed.duplicates)+" distinct rows. "+parsed.duplicates+" duplicate rows skipped.";
       }catch(error){apError("adminUploadStatus",new Error((committed?"Partially uploaded "+committed+" AWBs. Re-uploading the same file is safe. ":"")+error.message),session);}
-      finally{button.disabled=false;}
+      finally{csvPicker.disabled=false;csvZone.classList.remove('busy');button.disabled=!selectedCSV;}
     };
 
     // Desktop AWB search. Cache only the current screen's station snapshot.
